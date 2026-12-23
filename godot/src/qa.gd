@@ -29,7 +29,10 @@ func run(main, args) -> void:
 	m = main
 	seed(7)
 	var i: int = args.find("--qa") + 1
-	if args.size() > i + 1 and args[i] == "party": party(int(args[i + 1]))
+	if args.size() > i + 1 and args[i] == "party":
+		party(int(args[i + 1]))
+		balance(int(args[i + 1]), m.GAMES)
+	elif args.size() > i + 2 and args[i] == "balance": balance(int(args[i + 1]), args[i + 2].split(","))
 	else: rules()
 	finish()
 func rules() -> void:
@@ -193,7 +196,6 @@ func party(n: int) -> void: # whole parties, all bots
 					ok(false, "a raccoon left the universe in %s" % m.game.title())
 					return
 		ok(m.stage == "podium" and m.players[0].points >= m.players[-1].points, "%d raccoons finish a party in %d s" % [n, clock])
-	for g in times: ok(times[g] / runs[g] > 9 and times[g] / runs[g] < 50, "%s lasts %.0f s" % [g, times[g] / runs[g]])
 	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
@@ -201,6 +203,22 @@ func party(n: int) -> void: # whole parties, all bots
 	print("TOP SCORES ", best)
 	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])
+func balance(n: int, games) -> void: # each game eight times over: long enough, and no seat always wins
+	m.humans = []
+	m.lounge()
+	m.set_crowd(n)
+	for g in games:
+		var secs := 0.0
+		var wins := {}
+		for k in 8:
+			seed(n * 100 + k)
+			m.twisted("")
+			for r in m.by_seat: r.skill = randf_range(0.65, 1.0)
+			play(g)
+			while m.stage == "play": m.tick(1 / 60.0)
+			secs += m.game.t / 8
+			for r in m.winners: wins[r.seat] = wins.get(r.seat, 0) + 1
+		ok(secs >= 9 and secs < 50 and (wins.size() > 1), "%s, %d raccoons: %.0f s, won by %d different seats" % [m.game.title(), n, secs, wins.size()])
 func finish() -> void:
 	m.finished = true
 	print("QA %s: %d passed, %d failed" % ["ALL GOOD" if bad == 0 else "FAILED", good, bad])

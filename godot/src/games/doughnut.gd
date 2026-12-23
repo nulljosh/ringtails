@@ -48,7 +48,9 @@ func tick(dt):
 		prize.position.y = 0.4
 		v = Vector3.ZERO
 	if wait <= 0:
-		for r in players:
+		var near := players.duplicate() # closest paws first
+		near.sort_custom(func(a, b): return a.position.distance_squared_to(prize.position) < b.position.distance_squared_to(prize.position))
+		for r in near:
 			if r.stun <= 0 and prize.position.distance_to(r.position + Vector3(0, 0.7, 0)) < 1.15:
 				who = r
 				r.safe = 1.3 # a head start
@@ -78,7 +80,7 @@ func think(r, dt):
 		swing(r, nearest(r, players), dt, 1.0)
 	elif who:
 		# half chase, half cut the corner, so it never turns into one big pile
-		if r.seat % 2 == 0: go(r, who.position + who.vel * 0.2 * r.skill)
+		if r.seat % 2 == 0 or players.size() < 4 or r.position.distance_to(who.position) < 3.2: go(r, who.position + who.vel * 0.2 * r.skill)
 		else: go(r, (who.position + who.vel * 0.6) * 0.72 + Vector3(cos(r.seat * 1.7), 0, sin(r.seat * 1.7)) * 1.4)
 		swing(r, who, dt, 3.5)
 		swing(r, nearest(r, players), dt, 0.6)

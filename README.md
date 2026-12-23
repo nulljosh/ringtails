@@ -14,7 +14,7 @@ An early Mac party game for 2 to 8 players on one keyboard, one key each. Bots f
 
 ## Run it
 
-You need a Mac on macOS 14 or later with Xcode installed.
+You need a Mac on macOS 13 or later with Xcode installed.
 
 ```
 ./build.sh

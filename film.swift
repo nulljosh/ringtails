@@ -11,7 +11,7 @@ final class Player {
         g.onSound = { [unowned self] s in log += "\(t) \(s)\n" }
     }
     func open(_ path: String) {
-        let p = Process(), pipe = Pipe(); p.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/ffmpeg")
+        let p = Process(), pipe = Pipe(); p.executableURL = URL(fileURLWithPath: ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].first { FileManager.default.fileExists(atPath: $0) } ?? "/usr/bin/ffmpeg")
         p.arguments = "-y -loglevel error -f rawvideo -pix_fmt rgba -s 1920x1080 -r 30 -i - -c:v libx264 -crf 17 -preset fast -pix_fmt yuv420p".split(separator: " ").map(String.init) + [path + ".silent.mp4"]
         p.standardInput = pipe; try! p.run(); ff = p; out = pipe.fileHandleForWriting; t = 0; log = ""
     }

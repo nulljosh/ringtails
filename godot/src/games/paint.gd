@@ -1,0 +1,78 @@
+extends MiniGame
+const NX := 17
+const NZ := 11
+const SIZE := 0.98
+var cells := []
+var owner_of := []
+var can := Node3D.new()
+var next := 4.0
+var live_can := false
+func title(): return "Paint the Floor"
+func how(): return "Your feet are wet paint. Cover the most floor. Grab the can for a big splat."
+func build():
+	limit = 35
+	room(Color("35507a"), Color("3f5d8c"), Color("a8543f"))
+	slab(Vector3(NX * SIZE + 0.5, 0.8, NZ * SIZE + 0.5), Color("d9cfe6"))
+	for i in NX * NZ:
+		owner_of.append(-1)
+		cells.append(Kit.box(self, centre(i) + Vector3(0, 0.0, 0), Vector3(SIZE - 0.05, 0.05, SIZE - 0.05), Kit.mat(Color("f6f1fb"))))
+	add_child(can)
+	Kit.tube(can, Vector3(0, 0.5, 0), 0.42, 0.42, 0.8, Kit.mat(Color("e9eef2"), 0, true))
+	Kit.tube(can, Vector3(0, 0.92, 0), 0.36, 0.36, 0.06, Kit.mat(Color("ff4fa0"), 0.6))
+	can.visible = false
+func centre(i: int) -> Vector3: return Vector3((i % NX - (NX - 1) / 2.0) * SIZE, 0, (i / NX - (NZ - 1) / 2.0) * SIZE)
+func spawn(i, n):
+	var a: float = TAU * i / n
+	return Vector3(cos(a) * 6.5, 0, sin(a) * 4)
+func keep_in(p, _r): return Vector3(clampf(p.x, -8.1, 8.1), p.y, clampf(p.z, -5.1, 5.1))
+func daub(i: int, r):
+	if owner_of[i] == r.seat: return
+	for o in players:
+		if o.seat == owner_of[i]: o.score -= 1
+	owner_of[i] = r.seat
+	r.score += 1
+	cells[i].material_override = Kit.mat(r.tint)
+func splat(r, at: Vector3, wide: float):
+	for i in cells.size():
+		if centre(i).distance_to(Vector3(at.x, 0, at.z)) < wide: daub(i, r)
+func tick(dt):
+	for r in players:
+		if r.grounded and r.stun <= 0: splat(r, r.position, 0.72)
+	next -= dt
+	if next <= 0 and not live_can:
+		live_can = true
+		can.visible = true
+		can.position = Vector3(randf_range(-6, 6), 0, randf_range(-4, 4))
+		main.sound.play("ding", 0.7)
+	can.rotation.y += dt * 3
+	if live_can:
+		for r in players:
+			if r.stun <= 0 and r.position.distance_to(can.position) < 1.1:
+				live_can = false
+				can.visible = false
+				next = 4.5
+				splat(r, can.position, 2.9)
+				main.fx.burst(can.position + Vector3(0, 0.6, 0), r.tint, 60)
+				main.sound.play("splat")
+				main.shake(0.4)
+				main.hud.say("%s: SPLAT!" % r.title, r.tint)
+				break
+func on_hit(by, to): splat(by, to.position, 1.5)
+func label(r): return "%d%%" % roundi(r.score * 100.0 / cells.size())
+func think(r, dt):
+	var b: Dictionary = r.brain
+	b.wait = b.get("wait", 0.0) - dt
+	if live_can and can.position.distance_to(r.position) < 3 + r.skill * 4:
+		go(r, can.position)
+		return
+	if b.wait <= 0 or not b.has("to") or r.position.distance_to(centre(b.to)) < 0.6:
+		b.wait = 1.2
+		var best := INF
+		for i in cells.size():
+			if owner_of[i] == r.seat: continue
+			var d: float = centre(i).distance_to(r.position) + randf() * 2.5 - (0.8 if owner_of[i] >= 0 else 0.0)
+			if d > 1 and d < best:
+				best = d
+				b.to = i
+	if b.has("to"): go(r, centre(b.to))
+	swing(r, nearest(r, players), dt, 1.2)

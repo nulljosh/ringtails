@@ -1,0 +1,185 @@
+extends RefCounted
+# Headless checks: godot --headless --path godot -- --qa rules   (or: --qa party 6, one whole party of six)
+var bad := 0
+var good := 0
+var m
+func ok(c: bool, what: String) -> void:
+	if c: good += 1
+	else: bad += 1
+	print("PASS " if c else "FAIL ", what)
+func key(k: int, on: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = on
+	m._input(e)
+func pad(b: int) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = true
+	m._input(e)
+func run_for(secs: float) -> void:
+	for i in int(secs * 60): m.tick(1 / 60.0)
+func play(file: String) -> void:
+	m.players = m.by_seat.duplicate()
+	m.open(file)
+	m.enter("play")
+func still() -> void: # two people, no bots, so nothing moves by itself
+	for r in m.by_seat: r.bot = false
+func run(main, args) -> void:
+	m = main
+	seed(7)
+	var i: int = args.find("--qa") + 1
+	if args.size() > i + 1 and args[i] == "party": party(int(args[i + 1]))
+	else: rules()
+	finish()
+func rules() -> void:
+	key(KEY_W, true)
+	key(KEY_W, false)
+	key(KEY_UP, true)
+	key(KEY_UP, false)
+	pad(JOY_BUTTON_A)
+	ok(m.humans == [0, 1, 10], "two keyboards and a gamepad join")
+	m.set_crowd(3)
+	ok(m.by_seat.size() == 3 and not m.by_seat[2].bot, "crowd shrinks to the people")
+	for r in m.by_seat: r.fresh(Vector3(r.seat * 3 - 3, 0, 0))
+	var a = m.by_seat[0]
+	var b = m.by_seat[1]
+	var c = m.by_seat[2]
+	key(KEY_D, true)
+	run_for(0.2)
+	key(KEY_D, false)
+	ok(a.position.x > -2.6, "D runs right")
+	key(KEY_SPACE, true)
+	key(KEY_SPACE, false)
+	run_for(0.2)
+	ok(a.position.y > 0.8, "SPACE jumps")
+	run_for(1)
+	ok(a.grounded and a.position.y == 0, "lands")
+	a.fresh(Vector3(-1.1, 0, 0))
+	b.fresh(Vector3.ZERO)
+	a.face = PI / 2
+	key(KEY_F, true)
+	key(KEY_F, false)
+	run_for(0.25)
+	ok(b.stun > 0 and b.position.x > 0.5, "F shoves")
+	key(KEY_ESCAPE, true)
+	ok(not m.paused, "ESC does nothing in the lobby")
+
+	play("rumble")
+	b.position = Vector3(30, 0, 0)
+	run_for(1)
+	ok(b.out and not a.out, "off the table is out")
+	c.position = Vector3(30, 0, 0)
+	run_for(1)
+	ok(m.stage == "end" and m.winners == [a] and a.points == 5 and c.points == 3 and b.points == 2, "last one standing wins 5, 3, 2")
+	play("crumble")
+	a.position = m.game.centre(0)
+	run_for(3.5)
+	ok(a.out, "standing still drops you")
+	play("snacks")
+	for i in 3:
+		m.game.drop(a.position + Vector3(0, 1, 0))
+		m.game.loose[-1].v = Vector3.ZERO
+	run_for(1.5)
+	ok(m.game.carried(a) >= 3, "picks up snacks")
+	var had: int = m.game.carried(a)
+	m.game.on_hit(b, a)
+	ok(m.game.carried(a) == 0 and m.game.loose.size() >= had, "a shove spills them")
+	a.brain.load = 4
+	a.position = m.game.exit.position
+	run_for(0.1)
+	ok(a.score >= 4, "the window banks them")
+	play("lights")
+	m.game.state = 1
+	m.game.left = 0
+	a.position.x = 0
+	b.position.x = 0
+	key(KEY_D, true)
+	run_for(0.7)
+	key(KEY_D, false)
+	ok(a.position.x < 0 and absf(b.position.x) < 0.1, "moving in the light sends you back, standing still is safe")
+	a.position.x = 9
+	run_for(0.1)
+	ok(a.score > 900, "reaching the fridge scores")
+	play("alarm")
+	var k: Dictionary = m.game.clocks[0]
+	k.who = a
+	k.wait = 0
+	b.position = a.position + Vector3(1, 0, 0)
+	c.position = a.position + Vector3(-6, 0, 0)
+	run_for(0.05)
+	ok(k.who == b, "touching passes the clock")
+	c.position = Vector3(7, 0, 5)
+	a.position = Vector3(-7, 0, -5)
+	k.fuse = 0.05
+	run_for(0.2)
+	ok(b.out and not a.out, "the clock blows")
+	play("spin")
+	a.position = Vector3(4, 0, 0)
+	b.position = Vector3(4, 1.6, 0.1)
+	m.game.mops[0].a = -0.05
+	run_for(0.08)
+	ok(a.stun > 0 and b.stun <= 0, "the mop hits feet, not jumpers")
+	play("paint")
+	var first: float = a.score
+	key(KEY_D, true)
+	run_for(0.8)
+	key(KEY_D, false)
+	ok(a.score > first + 2, "running paints")
+	m.game.live_can = true
+	m.game.can.position = b.position
+	var pre: float = b.score
+	run_for(0.05)
+	ok(b.score > pre + 10, "the can splats")
+	var sum := 0.0
+	for r in m.by_seat: sum += r.score
+	ok(int(sum) == m.game.owner_of.filter(func(o): return o >= 0).size(), "scores match the floor")
+	play("doughnut")
+	m.game.who = a
+	run_for(2)
+	ok(a.score > 1.9 and b.score == 0, "holding scores")
+	m.game.on_hit(b, a)
+	ok(m.game.who == null, "a shove drops the doughnut")
+	key(KEY_ESCAPE, true)
+	ok(m.paused, "ESC pauses")
+	key(KEY_BACKSPACE, true)
+	ok(m.stage == "lounge" and not m.paused, "BACKSPACE leaves")
+
+func party(n: int) -> void: # whole parties, all bots
+	var wins := {}
+	var times := {}
+	var runs := {}
+	var t0 := Time.get_ticks_msec()
+	var frames := 0
+	for again in 2:
+		seed(n * 10 + again)
+		m.lounge()
+		m.set_crowd(n)
+		m.rounds = 8
+		m.onward()
+		var clock := 0.0
+		var was := ""
+		while m.stage != "podium" and clock < 900:
+			m.tick(1 / 60.0)
+			clock += 1 / 60.0
+			frames += 1
+			if m.stage == "end" and was == "play":
+				var g: String = m.game.title()
+				times[g] = times.get(g, 0.0) + m.game.t
+				runs[g] = runs.get(g, 0) + 1
+				for r in m.winners: wins[r.seat] = wins.get(r.seat, 0) + 1
+			was = m.stage
+			for r in m.by_seat:
+				if not r.position.is_finite():
+					ok(false, "a raccoon left the universe in %s" % m.game.title())
+					return
+		ok(m.stage == "podium" and m.players[0].points >= m.players[-1].points, "%d raccoons finish a party in %d s" % [n, clock])
+	for g in times: ok(times[g] / runs[g] > 9 and times[g] / runs[g] < 50, "%s lasts %.0f s" % [g, times[g] / runs[g]])
+	if n == 8:
+		for x in m.sound.bank:
+			if not x.begins_with("music"): ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
+	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])
+func finish() -> void:
+	m.finished = true
+	print("QA %s: %d passed, %d failed" % ["ALL GOOD" if bad == 0 else "FAILED", good, bad])
+	m.get_tree().quit(1 if bad else 0)

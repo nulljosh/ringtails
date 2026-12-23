@@ -1,0 +1,58 @@
+extends MiniGame
+const NX := 13
+const NZ := 9
+const SIZE := 1.25
+var life := []
+var tiles := []
+var shades := [Color("e8524f"), Color("ffb13d"), Color("5fd0c5")]
+func title(): return "Crumbly Floor"
+func how(): return "Tiles crack, then drop. Keep moving, and jump the gaps."
+func build():
+	knockout = true
+	limit = 60
+	room(Color("2d4d63"), Color("365b74"), Color("7a4468"))
+	for i in NX * NZ:
+		life.append(3.0)
+		var at := centre(i)
+		tiles.append(Kit.box(self, at - Vector3(0, 0.2, 0), Vector3(SIZE - 0.07, 0.4, SIZE - 0.07), Kit.mat(shades[2] if (i % 2) == 0 else shades[2].lightened(0.2))))
+func centre(i: int) -> Vector3: return Vector3((i % NX - (NX - 1) / 2.0) * SIZE, 0, (i / NX - (NZ - 1) / 2.0) * SIZE)
+func at(p: Vector3) -> int:
+	var x := floori(p.x / SIZE + NX / 2.0)
+	var z := floori(p.z / SIZE + NZ / 2.0)
+	return z * NX + x if x >= 0 and x < NX and z >= 0 and z < NZ else -1
+func floor_at(p):
+	var i := at(p)
+	return 0.0 if i >= 0 and life[i] > 0 else -100.0
+func tick(dt):
+	for r in alive():
+		var i := at(r.position)
+		if t > 1 and r.grounded and i >= 0 and life[i] > 0:
+			var was := ceili(life[i])
+			life[i] -= dt * (4.2 + t * 0.12)
+			if life[i] <= 0: main.sound.play("crack", randf_range(0.8, 1.2))
+			elif ceili(life[i]) != was: tiles[i].material_override = Kit.mat(shades[ceili(life[i]) - 1])
+	for i in tiles.size():
+		if life[i] <= 0 and tiles[i].position.y > -30:
+			life[i] -= dt
+			tiles[i].position.y += life[i] * dt * 22
+			tiles[i].rotation.x += dt * 2
+func think(r, dt):
+	var b: Dictionary = r.brain
+	b.wait = b.get("wait", 0.0) - dt
+	var mine := at(r.position)
+	if b.wait <= 0 or not b.has("to") or life[b.to] <= 0:
+		b.wait = 0.22 + (1 - r.skill) * 0.4
+		var best := -INF
+		for i in life.size():
+			if life[i] <= 0 or i == mine: continue
+			var d: float = centre(i).distance_to(Vector3(r.position.x, 0, r.position.z))
+			if d > 5: continue
+			var good: float = life[i] - d * 1.1 + randf()
+			for o in [-1, 1, -NX, NX]:
+				if i + o >= 0 and i + o < life.size() and life[i + o] > 0: good += 0.5
+			if good > best:
+				best = good
+				b.to = i
+	if b.has("to"): go(r, centre(b.to))
+	var ahead: Vector3 = r.position + Vector3(r.vel.x, 0, r.vel.z) * 0.13
+	if r.grounded and floor_at(ahead) < -50 and randf() < 0.4 + r.skill * 0.5: r.want_jump = 0.1

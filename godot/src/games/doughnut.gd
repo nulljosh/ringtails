@@ -1,0 +1,78 @@
+extends MiniGame
+var prize := Node3D.new()
+var who = null
+var v := Vector3.ZERO
+var wait := 0.0
+const GOAL := 15.0
+func title(): return "Golden Doughnut"
+func how(): return "Hold the doughnut for %d seconds. Shove whoever has it." % int(GOAL)
+func build():
+	limit = 45
+	room(Color("2c5f5a"), Color("35706a"), Color("8a3f5f"))
+	slab(Vector3(17, 0.8, 11.5), Color("b98cf0"))
+	Kit.tube(self, Vector3(0, 0.02, 0), 2.4, 2.4, 0.04, Kit.mat(Color("ffe07a")), 40)
+	for m in [-1.0, 1.0]:
+		for z in [-2.6, 2.6]: Kit.tube(self, Vector3(4.6 * m, 0.7, z), 0.75, 0.75, 1.5, Kit.mat(Color("ff7fb0"), 0, true))
+	add_child(prize)
+	Kit.ring(prize, Vector3.ZERO, 0.2, 0.62, Kit.mat(Color("ffcf33"), 0.7, true))
+	for i in 7: Kit.ball(prize, Vector3(cos(i * TAU / 7) * 0.41, 0.2, sin(i * TAU / 7) * 0.41), Vector3.ONE * 0.06, Kit.mat(Raccoon.TINTS[i], 0.5))
+	prize.position = Vector3(0, 6, 0)
+func spawn(i, n):
+	var a: float = TAU * i / n
+	return Vector3(cos(a) * 6.8, 0, sin(a) * 4.4)
+func keep_in(p, _r):
+	var q := Vector3(clampf(p.x, -8.1, 8.1), p.y, clampf(p.z, -5.3, 5.3))
+	for m in [-1.0, 1.0]:
+		for z in [-2.6, 2.6]:
+			var d := Vector2(q.x - 4.6 * m, q.z - z)
+			if d.length() < 1.2 and q.y < 1.4:
+				d = (d.normalized() if d.length() > 0.01 else Vector2.RIGHT) * 1.2
+				q.x = 4.6 * m + d.x
+				q.z = z + d.y
+	return q
+func tick(dt):
+	wait -= dt
+	for r in players: r.boost = 0.88 if r == who else 1.0
+	prize.rotation.y += dt * 3
+	if who:
+		prize.position = prize.position.lerp(who.position + Vector3(0, 2.1, 0), minf(1, dt * 22))
+		var was := int(who.score)
+		who.score = minf(GOAL, who.score + dt)
+		if int(who.score) != was: main.sound.play("tick", 0.8 + who.score / GOAL)
+		if who.score >= GOAL: finish()
+		return
+	v.y -= 22 * dt
+	prize.position += v * dt
+	prize.position = keep_in(prize.position, null)
+	if prize.position.y < 0.4:
+		prize.position.y = 0.4
+		v = Vector3.ZERO
+	if wait <= 0:
+		for r in players:
+			if r.stun <= 0 and prize.position.distance_to(r.position + Vector3(0, 0.7, 0)) < 1.15:
+				who = r
+				main.sound.play("ding")
+				main.hud.say("%s has the doughnut!" % r.title, r.tint)
+				break
+func on_hit(_by, to):
+	if to != who: return
+	who = null
+	wait = 0.25
+	v = to.vel * 0.7 + Vector3(randf_range(-3, 3), 5, randf_range(-3, 3))
+	main.sound.play("squeak")
+func label(r): return "%.0f / %d" % [floorf(r.score), int(GOAL)]
+func think(r, dt):
+	if who == r:
+		var run := Vector3(-r.position.x / 8, 0, -r.position.z / 5) * 2.2
+		for o in players:
+			var d: Vector3 = r.position - o.position
+			d.y = 0
+			if o != r and d.length() < 5: run += d.normalized() * (5.2 - d.length()) * 0.6
+		run += Vector3(-r.position.z, 0, r.position.x).normalized() * 0.9
+		go(r, r.position + run.normalized() * 3)
+		swing(r, nearest(r, players), dt, 1.0)
+	elif who:
+		go(r, who.position + who.vel * 0.2 * r.skill)
+		swing(r, who, dt, 3.5)
+		swing(r, nearest(r, players), dt, 0.6)
+	else: go(r, prize.position)

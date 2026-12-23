@@ -1,0 +1,11 @@
+name: Godot
+description: Puts Godot on the path and imports the project
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        curl -sSfL --retry 3 -o /tmp/g.zip https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_linux.x86_64.zip
+        unzip -q /tmp/g.zip -d /tmp && sudo mv /tmp/Godot_v$GV-stable_linux.x86_64 /usr/local/bin/godot
+        godot --headless --path godot --import > import.log 2>&1 || true
+        godot --headless --path godot -s res://tools/parse.gd

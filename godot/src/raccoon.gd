@@ -1,0 +1,256 @@
+class_name Raccoon extends Node3D
+# One raccoon: how it moves, and how it wobbles.
+const NAMES := ["Biscuit", "Pickles", "Waffles", "Crumb", "Nacho", "Toffee", "Gherkin", "Mochi"]
+const TINTS := [Color("ff5a4d"), Color("3d9bff"), Color("ffc52e"), Color("4fd16b"), Color("c56bff"), Color("ff8f2e"), Color("2ed6c8"), Color("ff86c0")]
+const SPEED := 6.8
+const JUMP := 9.6
+const GRAVITY := 27.0
+const RADIUS := 0.45
+
+var seat := 0
+var bot := true
+var device := -1
+var skill := 0.8
+var brain := {}
+var points := 0
+# this game only
+var score := 0.0
+var out := false
+var boost := 1.0
+var safe := 0.0
+# body
+var vel := Vector3.ZERO
+var move := Vector2.ZERO
+var want_jump := 0.0
+var want_shove := false
+var grounded := true
+var stun := 0.0
+var lunge := 0.0
+var cool := 0.0
+var face := 0.0
+var hit_list: Array = []
+var cheer := false
+# looks
+var rig := Node3D.new()
+var head := Node3D.new()
+var tail: Array = []
+var legs: Array = []
+var arms: Array = []
+var stars := Node3D.new()
+var blob: MeshInstance3D
+var hold := Node3D.new()
+var stride := 0.0
+var squash := 0.0
+var squash_v := 0.0
+var clock := 0.0
+
+var title: String:
+	get: return NAMES[seat]
+var tint: Color:
+	get: return TINTS[seat]
+var forward: Vector3:
+	get: return Vector3(sin(face), 0, cos(face))
+
+func _init(s: int) -> void:
+	seat = s
+	clock = s * 0.7
+	skill = randf_range(0.65, 1.0)
+	add_child(rig)
+	var fur := Kit.mat(Color("8d8795"), 0, true)
+	var dark := Kit.mat(Color("2c2533"))
+	var pale := Kit.mat(Color("f2e9df"))
+	var shirt := Kit.mat(tint, 0, true)
+	Kit.ball(rig, Vector3(0, 0.62, 0), Vector3(0.42, 0.44, 0.38), shirt)
+	Kit.ball(rig, Vector3(0, 0.58, 0.16), Vector3(0.27, 0.3, 0.27), Kit.mat(tint.lightened(0.45)))
+	head.position = Vector3(0, 1.2, 0.04)
+	rig.add_child(head)
+	Kit.ball(head, Vector3.ZERO, Vector3(0.48, 0.4, 0.4), fur)
+	Kit.ball(head, Vector3(0, -0.12, 0.3), Vector3(0.2, 0.15, 0.2), pale)
+	Kit.ball(head, Vector3(0, -0.06, 0.5), Vector3(0.075, 0.06, 0.06), dark)
+	for m in [-1.0, 1.0]:
+		var patch := Kit.ball(head, Vector3(0.2 * m, 0.03, 0.27), Vector3(0.2, 0.13, 0.13), dark)
+		patch.rotation.z = -0.35 * m
+		Kit.ball(head, Vector3(0.17 * m, 0.05, 0.37), Vector3(0.085, 0.095, 0.06), Kit.mat(Color.WHITE, 0.25))
+		Kit.ball(head, Vector3(0.155 * m, 0.045, 0.42), Vector3(0.045, 0.055, 0.03), dark)
+		Kit.ball(head, Vector3(0.33 * m, 0.33, -0.02), Vector3(0.15, 0.17, 0.08), fur)
+		Kit.ball(head, Vector3(0.33 * m, 0.33, 0.04), Vector3(0.09, 0.11, 0.06), pale)
+		legs.append(_limb(Vector3(0.18 * m, 0.34, 0), Vector3(0.14, 0.24, 0.15), dark, 0.18))
+		arms.append(_limb(Vector3(0.38 * m, 0.8, 0.02), Vector3(0.12, 0.24, 0.12), dark, 0.18))
+	var at: Node3D = rig
+	for i in 5:
+		var seg := Node3D.new()
+		seg.position = Vector3(0, 0.4, -0.3) if i == 0 else Vector3(0, 0.06, -0.2)
+		at.add_child(seg)
+		var fat := 0.17 + 0.05 * sin(i * 0.8)
+		Kit.ball(seg, Vector3(0, 0, -0.08), Vector3(fat, fat, 0.16), fur if i % 2 == 0 else dark)
+		tail.append(seg)
+		at = seg
+	_hat()
+	stars.position.y = 1.95
+	rig.add_child(stars)
+	for i in 4:
+		Kit.ball(stars, Vector3(cos(i * PI / 2) * 0.45, 0, sin(i * PI / 2) * 0.45), Vector3.ONE * 0.09, Kit.mat(Color("ffe14d"), 1.0))
+	stars.visible = false
+	hold.position.y = 1.75
+	rig.add_child(hold)
+	blob = Kit.tube(self, Vector3.ZERO, 0.42, 0.42, 0.01, Kit.mat(Color(0, 0, 0, 0.35)), 16)
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _limb(at: Vector3, r: Vector3, m: Material, drop: float) -> Node3D:
+	var j := Node3D.new()
+	j.position = at
+	rig.add_child(j)
+	Kit.ball(j, Vector3(0, -drop, 0), r, m)
+	return j
+
+func _hat() -> void:
+	var c := Kit.mat(tint, 0, true)
+	var gold := Kit.mat(Color("ffd23e"), 0.3)
+	var white := Kit.mat(Color("fbf6ee"), 0, true)
+	var top := Vector3(0, 0.38, 0)
+	match seat:
+		0: # party cone
+			Kit.tube(head, top + Vector3(0, 0.24, 0), 0.24, 0.0, 0.55, c)
+			Kit.ball(head, top + Vector3(0, 0.54, 0), Vector3.ONE * 0.09, gold)
+		1: # top hat
+			Kit.tube(head, top, 0.4, 0.4, 0.05, c)
+			Kit.tube(head, top + Vector3(0, 0.22, 0), 0.25, 0.28, 0.42, c)
+		2: # crown
+			Kit.tube(head, top + Vector3(0, 0.06, 0), 0.28, 0.32, 0.18, gold)
+			for i in 6: Kit.tube(head, top + Vector3(cos(i * TAU / 6) * 0.29, 0.22, sin(i * TAU / 6) * 0.29), 0.08, 0.0, 0.18, gold)
+		3: # chef
+			Kit.tube(head, top + Vector3(0, 0.1, 0), 0.25, 0.27, 0.25, white)
+			for i in 5: Kit.ball(head, top + Vector3(cos(i * TAU / 5) * 0.17, 0.32, sin(i * TAU / 5) * 0.17), Vector3.ONE * 0.19, white)
+		4: # sombrero
+			Kit.tube(head, top, 0.62, 0.66, 0.06, c)
+			Kit.ball(head, top + Vector3(0, 0.08, 0), Vector3(0.28, 0.3, 0.28), c)
+		5: # beanie with a propeller
+			Kit.ball(head, top - Vector3(0, 0.06, 0), Vector3(0.36, 0.24, 0.34), c)
+			Kit.box(head, top + Vector3(0, 0.24, 0), Vector3(0.7, 0.03, 0.12), white)
+		6: # lampshade
+			Kit.tube(head, top + Vector3(0, 0.16, 0), 0.46, 0.24, 0.42, c)
+		7: # bow
+			for m in [-1.0, 1.0]: Kit.ball(head, top + Vector3(0.2 * m, 0.02, 0.05), Vector3(0.2, 0.15, 0.1), c)
+			Kit.ball(head, top + Vector3(0, 0.02, 0.08), Vector3.ONE * 0.09, white)
+
+func fresh(at: Vector3) -> void:
+	position = at
+	vel = Vector3.ZERO
+	move = Vector2.ZERO
+	score = 0
+	out = false
+	stun = 0
+	lunge = 0
+	cool = 0
+	want_jump = 0
+	want_shove = false
+	boost = 1.0
+	safe = 0
+	face = 0
+	cheer = false
+	brain = {}
+	visible = true
+	grounded = true
+	rig.rotation = Vector3.ZERO
+	for c in hold.get_children(): c.queue_free()
+
+func knock(push: Vector3, secs := 0.55) -> void:
+	vel = push
+	stun = maxf(stun, secs)
+	lunge = 0
+	grounded = false
+	squash_v = 9
+
+# Moves one step. `game` says where the floor is.
+func step(dt: float, game) -> void:
+	if out: # tumbling out of the picture
+		vel.y -= GRAVITY * dt
+		position += vel * dt
+		return
+	safe = maxf(0, safe - dt)
+	cool = maxf(0, cool - dt)
+	want_jump = maxf(0, want_jump - dt)
+	stun = maxf(0, stun - dt)
+	lunge = maxf(0, lunge - dt)
+	var free := stun <= 0 and lunge <= 0
+	if free:
+		var aim := Vector3(move.x, 0, move.y).limit_length(1.0)
+		var grip := 60.0 if grounded else 26.0
+		var flat := Vector3(vel.x, 0, vel.z).move_toward(aim * SPEED * boost, grip * dt)
+		vel.x = flat.x
+		vel.z = flat.z
+		if aim.length() > 0.15: face = lerp_angle(face, atan2(aim.x, aim.z), minf(1, dt * 16))
+		if want_jump > 0 and grounded:
+			vel.y = JUMP
+			grounded = false
+			want_jump = 0
+			squash_v = 7
+			game.main.sound.play("jump", randf_range(0.9, 1.15))
+		if want_shove and cool <= 0:
+			lunge = 0.2
+			cool = 0.75
+			hit_list = []
+			vel.x = forward.x * 12.5
+			vel.z = forward.z * 12.5
+			game.main.sound.play("whoosh", randf_range(0.9, 1.1))
+	elif grounded and lunge <= 0:
+		vel.x = move_toward(vel.x, 0, 16 * dt)
+		vel.z = move_toward(vel.z, 0, 16 * dt)
+	want_shove = false
+	vel.y -= GRAVITY * dt
+	var was := position.y
+	position += vel * dt
+	position = game.keep_in(position, self)
+	var floor_y: float = game.floor_at(position)
+	if vel.y <= 0 and was >= floor_y - 0.35 and position.y <= floor_y:
+		if not grounded and vel.y < -4:
+			squash_v = -8
+			if stun > 0 and vel.y < -7: vel.y = -vel.y * 0.35
+			else: vel.y = 0
+		else: vel.y = 0
+		position.y = floor_y
+		grounded = vel.y <= 0
+	elif position.y > floor_y + 0.05 or floor_y < -50: grounded = false
+
+func animate(dt: float, game) -> void:
+	clock += dt
+	var run := Vector2(vel.x, vel.z).length()
+	stride += dt * run * 2.4
+	squash_v += (-squash * 260 - squash_v * 14) * dt
+	squash = clampf(squash + squash_v * dt, -0.35, 0.35)
+	rig.scale = Vector3(1 - squash * 0.6, 1 + squash, 1 - squash * 0.6)
+	rig.rotation.y = face
+	var tilt := 0.0
+	if lunge > 0: tilt = 0.8
+	elif stun > 0: tilt = -0.9
+	else: tilt = clampf(run * 0.025, 0, 0.22)
+	rig.rotation.x = lerpf(rig.rotation.x, tilt, minf(1, dt * 18))
+	var swing := sin(stride) * minf(1, run / 4)
+	var idle := sin(clock * 3.2)
+	rig.position.y = absf(cos(stride)) * 0.1 * minf(1, run / 4) if grounded else 0.0
+	for i in 2:
+		var m := -1.0 if i == 0 else 1.0
+		legs[i].rotation.x = swing * m * 1.1
+		var arm_x := -swing * m * 1.2
+		var arm_z := 0.35 * m
+		if cheer or hold.get_child_count() > 0 or not grounded or stun > 0:
+			arm_z = (2.6 + sin(clock * 14 + i) * (0.35 if cheer or stun > 0 else 0.06)) * m
+			arm_x = 0
+		if lunge > 0:
+			arm_x = -1.6
+			arm_z = 0
+		arms[i].rotation.x = lerpf(arms[i].rotation.x, arm_x, minf(1, dt * 20))
+		arms[i].rotation.z = lerpf(arms[i].rotation.z, arm_z, minf(1, dt * 20))
+	head.rotation.z = idle * 0.05 + (sin(clock * 9) * 0.2 if cheer else 0.0)
+	head.rotation.x = sin(clock * 2.1) * 0.04
+	for i in tail.size():
+		tail[i].rotation.y = sin(clock * (4 + run) - i * 0.7) * (0.16 + run * 0.012)
+		tail[i].rotation.x = 0.22 + idle * 0.03
+	stars.visible = stun > 0.15
+	stars.rotation.y += dt * 9
+	var y: float = game.floor_at(position)
+	blob.visible = y > -50 and position.y >= y - 0.2 and not out
+	blob.position.y = y - position.y + 0.02
+	var far := clampf(1 - (position.y - y) * 0.2, 0.3, 1)
+	blob.scale = Vector3(far, 1, far)
+	visible = position.y > -20 if out else not (safe > 0 and fmod(clock, 0.16) < 0.06)

@@ -1,0 +1,70 @@
+name: Party
+# Tests the 3D game, films every minigame and builds the apps. Nothing renders on the shared iMac.
+on:
+  push:
+    paths: ['godot/**', '.github/workflows/party.yml']
+  workflow_dispatch:
+concurrency:
+  group: party-${{ github.ref }}
+  cancel-in-progress: true
+env: { GV: "4.7.2" }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix: { part: ["rules", "party 2", "party 3", "party 4", "party 5", "party 6", "party 7", "party 8"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - name: Test
+        run: |
+          set -o pipefail
+          timeout 300 godot --headless --path godot -- --qa ${{ matrix.part }} 2>&1 | tee qa.log
+          ! grep -E 'SCRIPT ERROR|SHADER ERROR' qa.log
+          grep -q 'QA ALL GOOD' qa.log
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 1, reel: "lounge,rumble" }
+          - { n: 2, reel: "crumble,snacks" }
+          - { n: 3, reel: "lights,alarm" }
+          - { n: 4, reel: "spin,paint" }
+          - { n: 5, reel: "doughnut,scores,podium" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null
+      - name: Film
+        run: |
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 --write-movie "$PWD/reel.avi" -- --film ${{ matrix.reel }} > film.log 2>&1 || true
+          grep -E 'ERROR|frames|Movie' film.log | sort | uniq -c | head -20
+          ffmpeg -loglevel error -y -i reel.avi -c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k reel${{ matrix.n }}.mp4
+          ffmpeg -loglevel error -y -i reel${{ matrix.n }}.mp4 -vf "fps=1/2,scale=640:-1,tile=4x5" -frames:v 1 sheet${{ matrix.n }}.jpg
+          ! grep -E 'SCRIPT ERROR|SHADER ERROR' film.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel${{ matrix.n }}
+          retention-days: 14
+          path: |
+            reel*.mp4
+            sheet*.jpg
+            film.log
+  cut:
+    needs: film
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "reel*", merge-multiple: true }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          for i in 1 2 3 4 5; do echo "file reel$i.mp4"; done > list.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart ringtails-qa.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: video, path: ringtails-qa.mp4, retention-days: 14 }

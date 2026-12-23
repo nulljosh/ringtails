@@ -1,0 +1,297 @@
+extends Node3D
+# Runs the party: lobby, title card, countdown, game, scores, podium.
+const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut"]
+const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
+const PADS := 10 # device numbers from here up are gamepads
+const KEYS := [
+	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_F],
+	[KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_PERIOD, KEY_SLASH],
+	[KEY_I, KEY_K, KEY_J, KEY_L, KEY_U, KEY_O]]
+var stage := ""
+var s := 0.0 # time in this stage
+var real := 0.0
+var game
+var players: Array = [] # best first once scored
+var by_seat: Array = []
+var winners: Array = []
+var gains := {}
+var before := {} # rank before the last game
+var bag: Array = []
+var bag_name := ""
+var rounds := 5
+var round_no := 0
+var paused := false
+var fade := 0.0
+var crowd := 6
+var humans: Array = [] # devices, in seat order
+var down := {}
+var trauma := 0.0
+var slow := 1.0
+var light := DirectionalLight3D.new()
+var glow := 1.0
+var env := Environment.new()
+var cam := Camera3D.new()
+var gaze := Vector3.ZERO
+var sound: Sound
+var fx: Fx
+var hud: Hud
+var finished := false
+var driven := false # tests and films call tick themselves
+var film
+
+func _ready() -> void:
+	sound = Sound.new()
+	add_child(sound)
+	fx = Fx.new()
+	add_child(fx)
+	light.rotation_degrees = Vector3(-58, -28, 0)
+	light.light_color = Color("fff0d8")
+	light.light_energy = 1.15
+	light.shadow_enabled = true
+	light.directional_shadow_max_distance = 45
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(light)
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("171126")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b9b4ff")
+	env.ambient_light_energy = 0.55
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	cam.fov = 44
+	cam.far = 120
+	add_child(cam)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new(self)
+	layer.add_child(hud)
+	lounge()
+	var args := OS.get_cmdline_user_args()
+	if args.has("--qa"):
+		driven = true
+		load("res://src/qa.gd").new().run(self, args)
+	elif args.has("--film"):
+		film = load("res://src/film.gd").new()
+		film.begin(self)
+
+func _process(dt: float) -> void:
+	if finished: return
+	if driven: # the tests run in one go, so a second frame means one of them crashed
+		print("QA FAILED: a test crashed")
+		get_tree().quit(1)
+		return
+	dt = minf(dt, 0.05)
+	if film: film.tick(self, dt)
+	tick(dt)
+
+# MARK: people
+func device_name(d: int) -> String: return ["WASD", "Arrows", "IJKL"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
+func crew(seats: int) -> void: # raccoons for the lobby, people first
+	for r in by_seat: r.free()
+	by_seat = []
+	for i in seats:
+		var r := Raccoon.new(i)
+		if i < humans.size():
+			r.bot = false
+			r.device = humans[i]
+		by_seat.append(r)
+		add_child(r)
+	players = by_seat.duplicate()
+func set_crowd(n: int) -> void:
+	crowd = clampi(n, maxi(2, humans.size()), 8)
+	var at := {}
+	for r in by_seat: at[r.seat] = [r.position, r.vel, r.face]
+	crew(crowd)
+	for i in by_seat.size():
+		var r = by_seat[i]
+		r.fresh(game.spawn(i, crowd))
+		if at.has(i):
+			r.position = at[i][0]
+			r.vel = at[i][1]
+			r.face = at[i][2]
+		else: r.position.y = 6 # new arrivals drop in
+	game.players = players
+func join(d: int) -> void:
+	if humans.has(d) or humans.size() >= 8: return
+	humans.append(d)
+	set_crowd(maxi(crowd, humans.size()))
+	sound.play("ding")
+	var r = by_seat[humans.size() - 1]
+	hud.say("%s joined" % r.title, r.tint)
+	fx.burst(r.position + Vector3(0, 1, 0), r.tint, 30)
+func press(d: int, jump: bool, shove: bool) -> void:
+	if stage == "lounge" and not humans.has(d):
+		join(d)
+		return
+	for r in by_seat:
+		if r.device == d:
+			if jump: r.want_jump = 0.13
+			if shove: r.want_shove = true
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey:
+		if e.echo: return
+		down[e.physical_keycode] = e.pressed
+		if not e.pressed: return
+		for d in 3:
+			var i: int = KEYS[d].find(e.physical_keycode)
+			if i >= 0: press(d, i == 4, i == 5)
+		match e.physical_keycode:
+			KEY_ENTER, KEY_KP_ENTER: onward()
+			KEY_ESCAPE: if stage != "lounge": paused = not paused
+			KEY_BACKSPACE: if paused: lounge()
+			KEY_MINUS: if stage == "lounge": set_crowd(crowd - 1)
+			KEY_EQUAL: if stage == "lounge": set_crowd(crowd + 1)
+			KEY_0: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_START: onward()
+		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
+func onward() -> void:
+	if paused: paused = false
+	elif stage == "lounge": party()
+	elif stage == "card" and s > 0.5: enter("count")
+	elif stage == "scores" and s > 1: after_scores()
+	elif stage == "podium" and s > 2: lounge()
+func steer(r) -> void:
+	if r.device < 0: return
+	var v := Vector2.ZERO
+	if r.device < PADS:
+		var k: Array = KEYS[r.device]
+		v = Vector2(int(down.get(k[3], false)) - int(down.get(k[2], false)), int(down.get(k[1], false)) - int(down.get(k[0], false)))
+	else:
+		var d: int = r.device - PADS
+		v = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
+		if v.length() < 0.2: v = Vector2.ZERO
+		v += Vector2(int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)), int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
+	r.move = v.limit_length(1)
+
+# MARK: the party
+func enter(x: String) -> void:
+	stage = x
+	s = 0
+	real = 0
+func open(file: String) -> void:
+	if game: game.free()
+	game = load("res://src/games/%s.gd" % file).new()
+	game.main = self
+	game.players = players
+	add_child(game)
+	game.build()
+	for i in players.size(): players[i].fresh(game.spawn(i, players.size()))
+	game.start()
+	gaze = game.look
+	glow = 1.0
+	fade = 1.0
+	slow = 1.0
+func lounge() -> void:
+	paused = false
+	open("lounge")
+	set_crowd(crowd)
+	fade = 0
+	sound.tune("music_lounge")
+	enter("lounge")
+func party() -> void:
+	players = by_seat.duplicate()
+	for r in players: r.points = 0
+	round_no = 0
+	bag = GAMES.duplicate()
+	bag.shuffle()
+	sound.play("go")
+	next()
+func next() -> void:
+	round_no += 1
+	if bag.is_empty():
+		bag = GAMES.duplicate()
+		bag.shuffle()
+	players = by_seat.duplicate()
+	bag_name = bag.pop_back()
+	open(bag_name)
+	sound.tune("music_game", 1.12 if round_no == rounds else 1.0)
+	sound.play("whoosh", 0.6)
+	enter("card")
+func placed() -> Array:
+	var p := by_seat.duplicate()
+	p.sort_custom(func(a, b): return a.score > b.score)
+	return p
+func award() -> void:
+	for r in by_seat: before[r.seat] = rank(r, false)
+	var p := placed()
+	winners = p.filter(func(r): return is_equal_approx(r.score, p[0].score))
+	for r in p:
+		var place: int = p.filter(func(o): return o.score > r.score and not is_equal_approx(o.score, r.score)).size()
+		gains[r.seat] = PRIZES[place] * (2 if round_no == rounds else 1)
+		r.points += gains[r.seat]
+func rank(r, old: bool) -> int:
+	if old: return before.get(r.seat, r.seat)
+	return by_seat.filter(func(o): return o.points > r.points or (o.points == r.points and o.seat < r.seat)).size()
+func after_scores() -> void:
+	if round_no < rounds:
+		next()
+		return
+	players = by_seat.duplicate()
+	players.sort_custom(func(a, b): return rank(a, false) < rank(b, false))
+	open("podium")
+	sound.play("win")
+	sound.tune("music_lounge", 1.1)
+	enter("podium")
+func shake(k: float) -> void: trauma = minf(1, trauma + k)
+func mood(k: float) -> void: glow = k
+
+# MARK: time
+func tick(dt: float) -> void:
+	hud.tick(dt)
+	if paused: return
+	real += dt
+	s += dt
+	fade = maxf(0, fade - dt * 3)
+	var d := dt * slow
+	match stage:
+		"lounge", "play", "podium":
+			if stage != "podium":
+				for r in players:
+					if r.out: continue
+					if r.bot: game.think(r, d)
+					else: steer(r)
+			game.t += d
+			game.tick(d)
+			game.physics(d)
+			if stage == "play" and game.over:
+				award()
+				for r in winners: r.cheer = true
+				sound.play("win")
+				slow = 0.3
+				enter("end")
+		"card": if s > 3.4: enter("count")
+		"count":
+			if int((s - dt) / 0.7) != int(s / 0.7) or s == dt: sound.play("count")
+			if s >= 2.1:
+				sound.play("go")
+				hud.big("GO!", Hud.GOLD, 0.7)
+				enter("play")
+		"end":
+			if s > 0.9: slow = 1.0
+			for r in by_seat:
+				r.move = Vector2.ZERO
+				if r.cheer and r.grounded and s > 0.5: r.want_jump = 0.1
+				r.step(d, game)
+			if winners.size() and randf() < dt * 5: fx.burst(winners[0].position + Vector3(randf_range(-2, 2), 3, 0), winners[0].tint, 20)
+			if s > 2.6: enter("scores")
+		"scores": if s > 5 and not film: after_scores()
+	for r in by_seat: r.animate(d, game)
+	fx.tick(d)
+	trauma = maxf(0, trauma - dt * 1.8)
+	aim(dt)
+func aim(dt: float) -> void:
+	var near := Vector3.ZERO
+	var live: Array = winners if stage == "end" else by_seat.filter(func(r): return not r.out)
+	for r in live: near += Vector3(r.position.x, 0, r.position.z) / live.size()
+	var to: Vector3 = game.look + near * (0.75 if stage == "end" else 0.22)
+	gaze = gaze.lerp(to, minf(1, dt * (5 if stage == "end" else 2)))
+	var seat: Vector3 = game.view * (0.62 if stage == "end" else 1.0)
+	if stage in ["card", "count"]: seat = seat.rotated(Vector3.UP, (1 - minf(1, (s if stage == "card" else 9.0) / 3.4)) * 0.5)
+	cam.position = cam.position.lerp(gaze + seat, minf(1, dt * 4)) if fade <= 0.6 else gaze + seat
+	cam.look_at(gaze)
+	var j := trauma * trauma * 0.45
+	cam.position += Vector3(sin(real * 71), sin(real * 83), 0) * j
+	light.light_energy = lerpf(light.light_energy, 1.15 * glow, minf(1, dt * 10))

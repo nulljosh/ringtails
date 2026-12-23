@@ -1,3 +1,6 @@
 .DS_Store
 build/
 media/*.txt
+godot/.godot/
+godot/export/
+__pycache__/

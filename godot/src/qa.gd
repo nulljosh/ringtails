@@ -156,6 +156,11 @@ func rules() -> void:
 	ok(m.paused, "ESC pauses")
 	key(KEY_BACKSPACE, true)
 	ok(m.stage == "lounge" and not m.paused, "BACKSPACE leaves")
+	m.humans = []
+	m.set_crowd(4)
+	m.onward()
+	ok(m.stage == "card" and m.humans == [0] and not m.by_seat[0].bot, "ENTER alone puts you in the game")
+	m.lounge()
 
 func party(n: int) -> void: # whole parties, all bots
 	var wins := {}
@@ -169,7 +174,7 @@ func party(n: int) -> void: # whole parties, all bots
 		m.lounge()
 		m.set_crowd(n)
 		m.rounds = 8
-		m.onward()
+		m.party()
 		var clock := 0.0
 		var was := ""
 		while m.stage != "podium" and clock < 900:

@@ -77,6 +77,8 @@ func _draw() -> void:
 			words("Game %d of %d%s" % [main.round_no, main.rounds, "   DOUBLE POINTS" if main.round_no == main.rounds else ""], w / 2 - off, h * 0.33, 30, GOLD)
 			words(main.game.title(), w / 2 + off, h * 0.45, 104, CREAM)
 			words(main.game.how(), w / 2 - off, h * 0.585, 30, CREAM)
+			var keys := ["WASD run     SPACE jump     F shove", "ARROWS run     PERIOD jump     SLASH shove", "IJKL run     U jump     O shove"]
+			if main.humans.size() == 1: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
 			if main.twist and s > 0.7:
 				var k := pop(s - 0.7)
 				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)

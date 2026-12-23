@@ -30,7 +30,7 @@ Press any of your keys to join, then Enter to start. `-` and `+` change the numb
 
 ## Run it
 
-It's early and there is no release yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. It uses Godot's simplest renderer, so older computers are fine: macOS 10.15 or later, Windows, Linux, or a web browser.
+It's early and there is no release yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. It uses Godot's simplest renderer, so older computers are fine. It builds for Mac, Windows, Linux and the web, and is tested on macOS 13 so far.
 
 Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots.
 

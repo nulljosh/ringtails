@@ -141,6 +141,8 @@ func press(d: int, jump: bool, shove: bool) -> void:
 		if r.device == d:
 			if jump: r.want_jump = 0.13
 			if shove: r.want_shove = true
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: down.clear() # or a held key sticks
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
 		if e.echo: return
@@ -162,7 +164,9 @@ func _input(e: InputEvent) -> void:
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false
-	elif stage == "lounge": party()
+	elif stage == "lounge":
+		if humans.is_empty(): join(0) # nobody wants to watch bots by accident
+		party()
 	elif stage == "card" and s > 0.5: enter("count")
 	elif stage == "scores" and s > 1: after_scores()
 	elif stage == "podium" and s > 2: lounge()

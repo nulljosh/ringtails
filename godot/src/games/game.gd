@@ -19,6 +19,7 @@ func think(_r, _dt: float) -> void: pass
 func floor_at(_p: Vector3) -> float: return 0.0
 func keep_in(p: Vector3, _r) -> Vector3: return p
 func on_hit(_by, _to) -> void: pass
+func rest(_r) -> Vector3: return Vector3.ZERO # somewhere solid for the winner to dance
 func label(r) -> String: return "Out" if r.out else ""
 func alive() -> Array: return players.filter(func(r): return not r.out)
 func spawn(i: int, n: int) -> Vector3:
@@ -100,23 +101,55 @@ func swing(r, at, dt: float, eager := 5.0) -> void: # shove if it would land
 
 # Scenery
 func room(floor_a: Color, floor_b: Color, wall: Color, y := -5.0) -> void:
-	var g := Kit.box(self, Vector3(0, y - 0.5, 0), Vector3(60, 1, 44), null)
+	var g := Kit.box(self, Vector3(0, y - 0.5, 0), Vector3(110, 1, 70), null)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://src/checks.gdshader")
 	m.set_shader_parameter("a", floor_a)
 	m.set_shader_parameter("b", floor_b)
 	g.material_override = m
-	Kit.box(self, Vector3(0, y + 9, -17), Vector3(60, 18, 1), Kit.mat(wall))
-	Kit.box(self, Vector3(0, y + 0.6, -16.3), Vector3(60, 1.2, 0.5), Kit.mat(wall.lightened(0.35)))
+	Kit.box(self, Vector3(0, y + 12, -17), Vector3(110, 24, 1), Kit.mat(wall))
+	Kit.box(self, Vector3(0, y + 0.6, -16.3), Vector3(110, 1.2, 0.5), Kit.mat(wall.lightened(0.35)))
 	for x in [-13.0, 13.0]:
 		Kit.box(self, Vector3(x, y + 9, -16.4), Vector3(7, 7, 0.4), Kit.mat(Color("f7ead2")))
 		Kit.box(self, Vector3(x, y + 9, -16.2), Vector3(6, 6, 0.4), Kit.mat(Color("2b3f8f"), 0.7))
 		Kit.box(self, Vector3(x, y + 9, -15.95), Vector3(0.25, 6, 0.2), Kit.mat(Color("f7ead2")))
 		Kit.box(self, Vector3(x, y + 9, -15.95), Vector3(6, 0.25, 0.2), Kit.mat(Color("f7ead2")))
 		Kit.ball(self, Vector3(x + 1.4, y + 10.6, -15.95), Vector3(0.7, 0.7, 0.1), Kit.mat(Color("fff6c9"), 1.2))
+	furnish(y, wall)
 	for i in 15: # fairy lights
 		var x := -21.0 + i * 3.0
 		Kit.ball(self, Vector3(x, y + 14.5 - absf(sin(i * PI / 5)) * 1.3, -15.6), Vector3.ONE * 0.3, Kit.mat(Raccoon.TINTS[i % 8], 1.6))
+func furnish(y: float, wall: Color) -> void: # giant furniture along the back wall, a different line-up each room
+	var pick := absi(title().hash()) % 4
+	var at := [-7.0, 0.0, 7.0, 20.5, -20.5]
+	for i in at.size():
+		var n := Node3D.new()
+		n.position = Vector3(at[i], y, -14.6)
+		add_child(n)
+		match (i + pick) % 4:
+			0: # bookshelf
+				var wood := Kit.mat(Color("9a5b3a"), 0, true)
+				Kit.box(n, Vector3(0, 4.5, 0), Vector3(5.4, 9, 1.8), wood)
+				for row in 4:
+					Kit.box(n, Vector3(0, 1.35 + row * 2.1, 0.5), Vector3(4.8, 1.8, 1.2), Kit.mat(Color("4a2a22")))
+					for b in 7: Kit.box(n, Vector3(-2.0 + b * 0.66, 1.2 + row * 2.1, 0.75), Vector3(0.5, 1.5, 1.0), Kit.mat(Raccoon.TINTS[(b * 3 + row) % 8].darkened(0.15)))
+			1: # plant
+				Kit.tube(n, Vector3(0, 0.9, 0), 0.9, 1.3, 1.8, Kit.mat(Color("ff8a5c"), 0, true))
+				for k in 7:
+					var leaf := Kit.ball(n, Vector3(cos(k * 0.9) * 1.2, 3.4 + (k % 3) * 0.9, sin(k * 0.9) * 0.7), Vector3(0.65, 1.8, 0.3), Kit.mat(Color("3fbf74") if k % 2 else Color("2f9a5e"), 0, true))
+					leaf.rotation.z = -cos(k * 0.9) * 0.7
+			2: # armchair
+				var c := Kit.mat(wall.lightened(0.2).lerp(Color("ffb03d"), 0.6), 0, true)
+				Kit.box(n, Vector3(0, 1.3, 0.3), Vector3(4.2, 1.6, 3.0), c)
+				Kit.box(n, Vector3(0, 3.2, -0.9), Vector3(4.2, 3.6, 0.9), c)
+				for m in [-1.0, 1.0]: Kit.box(n, Vector3(2.3 * m, 1.9, 0.3), Vector3(0.9, 2.6, 3.2), c)
+				Kit.box(n, Vector3(0.3, 2.7, -0.1), Vector3(1.6, 1.3, 0.5), Kit.mat(Color("ff6fae"), 0, true)).rotation.z = 0.3
+			3: # a stack of presents
+				for k in 3:
+					var w := 3.4 - k * 0.8
+					var tone: Color = Raccoon.TINTS[(k * 3 + pick) % 8]
+					Kit.box(n, Vector3((k % 2) * 0.4, 1.1 + k * 2.0, 0.2), Vector3(w, 2.0, w * 0.7), Kit.mat(tone, 0, true)).rotation.y = k * 0.3
+					Kit.box(n, Vector3((k % 2) * 0.4, 1.1 + k * 2.0, 0.2), Vector3(0.4, 2.06, w * 0.7 + 0.06), Kit.mat(Color("fff3d6"))).rotation.y = k * 0.3
 func slab(size: Vector3, c: Color) -> void: # a floor with a lip, top at zero
 	Kit.box(self, Vector3(0, -size.y / 2, 0), size, Kit.mat(c))
 	Kit.box(self, Vector3(0, -size.y / 2 - 0.12, 0), size + Vector3(0.5, -0.1, 0.5), Kit.mat(c.darkened(0.4)))

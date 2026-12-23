@@ -86,7 +86,7 @@ func _draw() -> void:
 				var win: Array = main.winners
 				var c: Color = win[0].tint if win.size() == 1 else CREAM
 				var k := pop(main.real)
-				words(("%s wins!" % win[0].title) if win.size() == 1 else "It's a tie!", w / 2, h * 0.36, 120 * k, c.lightened(0.15))
+				words(("%s wins!" % win[0].title) if win.size() == 1 else "It's a tie!", w / 2, h * 0.15, 108 * k, c.lightened(0.15))
 		"count":
 			bar(w, h)
 			var n := 3 - int(s / 0.7)
@@ -135,6 +135,7 @@ func seats(w: float, h: float) -> void:
 		face(x + 28, h - 44, 0.85, r)
 		words(r.title, x + 53, h - 58, 18, CREAM, 0, 0)
 		words("Bot" if r.bot else main.device_name(r.device), x + 53, h - 34, 16, Color(CREAM, 0.55) if r.bot else GOLD, 0, 0)
+	panel(Rect2(w / 2 - 590, h - 158, 1180, 68), Color(INK, 0.72), 18)
 	words("Join:  WASD, jump SPACE, shove F      Arrows, jump PERIOD, shove SLASH      IJKL, jump U, shove O      Gamepad: A jump, X shove", w / 2, h - 134, 19, CREAM)
 	words("- and + change the number of bots      F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
 func scores(w: float, h: float, s: float) -> void:

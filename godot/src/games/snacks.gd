@@ -4,6 +4,7 @@ var next := 0.0
 var spots := [Vector3(0, 0, -4.6), Vector3(7.2, 0, 0.5), Vector3(-7.2, 0, 0.5)]
 var spot := 0
 var exit := Node3D.new()
+var arrow := Node3D.new()
 func title(): return "Snack Grab"
 func how(): return "Grab snacks, run them to the glowing window. Shove thieves to spill theirs."
 func build():
@@ -13,8 +14,19 @@ func build():
 	Kit.box(self, Vector3(0, 0.01, 0), Vector3(12, 0.03, 7), Kit.mat(Color("d8564e")))
 	Kit.box(self, Vector3(0, 0.03, 0), Vector3(11, 0.03, 6), Kit.mat(Color("f7dfb8")))
 	add_child(exit)
-	Kit.tube(exit, Vector3(0, 0.05, 0), 1.6, 1.6, 0.06, Kit.mat(Color("8effa0"), 1.0), 32)
-	Kit.tube(exit, Vector3(0, 1.6, 0), 1.6, 1.6, 3.2, Kit.mat(Color(0.5, 1, 0.6, 0.16)), 32)
+	Kit.tube(exit, Vector3(0, 0.05, 0), 1.7, 1.7, 0.06, Kit.mat(Color("2fd466"), 0.15), 32)
+	Kit.tube(exit, Vector3(0, 0.07, 0), 1.35, 1.35, 0.06, Kit.mat(Color("bdf5c8")), 32)
+	var pane := Node3D.new() # an open window, standing on the mat
+	exit.add_child(pane)
+	pane.position.z = -1.5
+	var frame := Kit.mat(Color("fffaf0"), 0, true)
+	for m in [-1.0, 1.0]: Kit.box(pane, Vector3(1.45 * m, 1.6, 0), Vector3(0.28, 3.2, 0.28), frame)
+	for h in [0.15, 3.2]: Kit.box(pane, Vector3(0, h, 0), Vector3(3.2, 0.28, 0.34), frame)
+	Kit.box(pane, Vector3(0, 1.7, -0.05), Vector3(2.7, 2.9, 0.08), Kit.mat(Color("27357f"), 0.4))
+	Kit.ball(pane, Vector3(0.7, 2.4, 0), Vector3(0.36, 0.36, 0.06), Kit.mat(Color("fff6c9"), 0.8))
+	add_child(arrow)
+	Kit.tube(arrow, Vector3(0, 0, 0), 0.0, 0.55, 0.7, Kit.mat(Color("2fd466"), 0.4, true), 4)
+	Kit.box(arrow, Vector3(0, 0.6, 0), Vector3(0.4, 0.6, 0.4), Kit.mat(Color("2fd466"), 0.4, true))
 	for k in 10: drop()
 func start(): exit.position = spots[0]
 func drop(from = null):
@@ -42,7 +54,9 @@ func tick(dt):
 		exit.position = spots[s]
 		main.sound.play("ding")
 		main.hud.say("New window!", Color("8effa0"))
-	exit.rotation.y += dt
+	exit.rotation.y = lerp_angle(exit.rotation.y, [0.0, -PI / 2, PI / 2][spot], minf(1, dt * 12))
+	arrow.position = exit.position + Vector3(0, 4.3 + absf(sin(t * 5)) * 0.6, 0)
+	arrow.rotation.y += dt * 3
 	for i in range(loose.size() - 1, -1, -1):
 		var l: Dictionary = loose[i]
 		l.wait -= dt

@@ -36,6 +36,15 @@ func tick(dt):
 			life[i] -= dt
 			tiles[i].position.y += life[i] * dt * 22
 			tiles[i].rotation.x += dt * 2
+func rest(r):
+	var best: Vector3 = Vector3.ZERO
+	var far := INF
+	for i in life.size():
+		var d: float = centre(i).distance_to(r.position)
+		if life[i] > 0 and d < far:
+			far = d
+			best = centre(i)
+	return best
 func think(r, dt):
 	var b: Dictionary = r.brain
 	b.wait = b.get("wait", 0.0) - dt

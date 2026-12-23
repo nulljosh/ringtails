@@ -3,11 +3,11 @@ var prize := Node3D.new()
 var who = null
 var v := Vector3.ZERO
 var wait := 0.0
-const GOAL := 15.0
+const GOAL := 10.0
 func title(): return "Golden Doughnut"
 func how(): return "Hold the doughnut for %d seconds. Shove whoever has it." % int(GOAL)
 func build():
-	limit = 45
+	limit = 40
 	room(Color("2c5f5a"), Color("35706a"), Color("8a3f5f"))
 	slab(Vector3(17, 0.8, 11.5), Color("b98cf0"))
 	Kit.tube(self, Vector3(0, 0.02, 0), 2.4, 2.4, 0.04, Kit.mat(Color("ffe07a")), 40)
@@ -32,7 +32,7 @@ func keep_in(p, _r):
 	return q
 func tick(dt):
 	wait -= dt
-	for r in players: r.boost = 0.88 if r == who else 1.0
+	for r in players: r.boost = 1.06 if r == who else 1.0
 	prize.rotation.y += dt * 3
 	if who:
 		prize.position = prize.position.lerp(who.position + Vector3(0, 2.1, 0), minf(1, dt * 22))
@@ -51,19 +51,24 @@ func tick(dt):
 		for r in players:
 			if r.stun <= 0 and prize.position.distance_to(r.position + Vector3(0, 0.7, 0)) < 1.15:
 				who = r
+				r.safe = 1.3 # a head start
 				main.sound.play("ding")
 				main.hud.say("%s has the doughnut!" % r.title, r.tint)
 				break
 func on_hit(_by, to):
 	if to != who: return
 	who = null
-	wait = 0.25
-	v = to.vel * 0.7 + Vector3(randf_range(-3, 3), 5, randf_range(-3, 3))
+	wait = 0.35 # it bounces off towards the open floor
+	var a := randf() * TAU
+	var land := Vector3(cos(a) * 5.0, 0, sin(a) * 3.2)
+	v = (land - to.position) * 0.85 + Vector3(0, 10, 0)
+	v.x = clampf(v.x, -9, 9)
+	v.z = clampf(v.z, -7, 7)
 	main.sound.play("squeak")
 func label(r): return "%.0f / %d" % [floorf(r.score), int(GOAL)]
 func think(r, dt):
 	if who == r:
-		var run := Vector3(-r.position.x / 8, 0, -r.position.z / 5) * 2.2
+		var run := Vector3(-pow(r.position.x / 8, 3), 0, -pow(r.position.z / 5, 3)) * 7.0
 		for o in players:
 			var d: Vector3 = r.position - o.position
 			d.y = 0
@@ -72,7 +77,9 @@ func think(r, dt):
 		go(r, r.position + run.normalized() * 3)
 		swing(r, nearest(r, players), dt, 1.0)
 	elif who:
-		go(r, who.position + who.vel * 0.2 * r.skill)
+		# half chase, half cut the corner, so it never turns into one big pile
+		if r.seat % 2 == 0: go(r, who.position + who.vel * 0.2 * r.skill)
+		else: go(r, (who.position + who.vel * 0.6) * 0.72 + Vector3(cos(r.seat * 1.7), 0, sin(r.seat * 1.7)) * 1.4)
 		swing(r, who, dt, 3.5)
 		swing(r, nearest(r, players), dt, 0.6)
-	else: go(r, prize.position)
+	else: go(r, prize.position + Vector3(v.x, 0, v.z) * 0.35)

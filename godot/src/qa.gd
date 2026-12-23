@@ -149,6 +149,7 @@ func party(n: int) -> void: # whole parties, all bots
 	var wins := {}
 	var times := {}
 	var runs := {}
+	var best := {}
 	var t0 := Time.get_ticks_msec()
 	var frames := 0
 	for again in 2:
@@ -167,6 +168,7 @@ func party(n: int) -> void: # whole parties, all bots
 				var g: String = m.game.title()
 				times[g] = times.get(g, 0.0) + m.game.t
 				runs[g] = runs.get(g, 0) + 1
+				best[g] = best.get(g, []) + [roundi(m.placed()[0].score)]
 				for r in m.winners: wins[r.seat] = wins.get(r.seat, 0) + 1
 			was = m.stage
 			for r in m.by_seat:
@@ -175,9 +177,12 @@ func party(n: int) -> void: # whole parties, all bots
 					return
 		ok(m.stage == "podium" and m.players[0].points >= m.players[-1].points, "%d raccoons finish a party in %d s" % [n, clock])
 	for g in times: ok(times[g] / runs[g] > 9 and times[g] / runs[g] < 50, "%s lasts %.0f s" % [g, times[g] / runs[g]])
+	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
 			if not x.begins_with("music"): ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
+	print("TOP SCORES ", best)
+	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])
 func finish() -> void:
 	m.finished = true

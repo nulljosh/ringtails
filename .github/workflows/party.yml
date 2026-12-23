@@ -68,3 +68,29 @@ jobs:
           ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart ringtails-qa.mp4
       - uses: actions/upload-artifact@v4
         with: { name: video, path: ringtails-qa.mp4, retention-days: 14 }
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - name: Build for Mac, Windows, Linux and the web
+        run: |
+          T=~/.local/share/godot/export_templates/$GV.stable; mkdir -p $T godot/export/windows godot/export/linux godot/export/web
+          curl -sSfL --retry 3 -o /tmp/t.zip https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_export_templates.tpz
+          unzip -q -j /tmp/t.zip 'templates/macos.zip' 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' 'templates/web_nothreads_release.zip' 'templates/version.txt' -d $T
+          for p in "macOS Ringtails.zip" "Windows windows/Ringtails.exe" "Linux linux/Ringtails.x86_64" "Web web/index.html"; do
+            set -- $p; godot --headless --path godot --export-release "$1" "export/$2" 2>&1 | grep -E "ERROR" | grep -v leaked | head; test -s "godot/export/$2" || { echo "$1 did not build"; exit 1; }
+          done
+          ls -laR godot/export | grep -E 'Ringtails|index'
+          timeout 60 godot/export/linux/Ringtails.x86_64 --headless --quit-after 240 2>&1 | tee run.log; ! grep -E 'SCRIPT ERROR|Failed' run.log
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: godot/export/Ringtails.zip, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-linux-web
+          retention-days: 14
+          path: |
+            godot/export/windows
+            godot/export/linux
+            godot/export/web

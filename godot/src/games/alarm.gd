@@ -21,7 +21,7 @@ func arm():
 	Kit.tube(n, Vector3(0, 0.35, 0.1), 0.33, 0.33, 0.1, Kit.mat(Color("fffbe8"))).rotation.x = PI / 2
 	for m in [-1.0, 1.0]: Kit.ball(n, Vector3(0.27 * m, 0.8, 0), Vector3.ONE * 0.17, Kit.mat(Color("ffd23e"), 0.2))
 	Kit.box(n, Vector3(0, 0.45, 0.17), Vector3(0.05, 0.24, 0.03), Kit.mat(Color("222222")))
-	var full := randf_range(5.0, 8.5)
+	var full := randf_range(5.0, 8.5) + (4.0 if alive().size() < 4 else 0.0)
 	clocks.append({node = n, who = free.pick_random(), fuse = full, full = full, wait = 0.5, beep = 0.0})
 func floor_at(_p): return 0.0
 func keep_in(p, r): return p if r and r.out else Vector3(clampf(p.x, -7.6, 7.6), p.y, clampf(p.z, -5.1, 5.1))

@@ -5,7 +5,7 @@ var left := 2.5
 var done := 0
 var sun: OmniLight3D
 func title(): return "Lights On"
-func how(): return "Run for the fridge. When the light comes on, don't move a whisker."
+func how(): return "Tiptoe to the fridge. When the light comes on, don't move a whisker."
 func build():
 	limit = 45
 	view = Vector3(0, 12, 13)
@@ -19,7 +19,9 @@ func build():
 	who.scale = Vector3.ONE * 0.95
 	add_child(who)
 func start():
-	for r in players: r.face = PI / 2
+	for r in players:
+		r.face = PI / 2
+		r.boost = 0.5 # tiptoe
 func spawn(i, n): return Vector3(-9.6, 0, -4.55 + (i + (8 - n) / 2.0) * 1.3)
 func floor_at(_p): return 0.0
 func keep_in(p, _r): return Vector3(clampf(p.x, -10.6, 9.3), p.y, clampf(p.z, -5.1, 5.1))
@@ -49,7 +51,7 @@ func tick(dt):
 		r.brain.grace = r.brain.get("grace", 0.0) - dt
 		if r.brain.has("home"): continue
 		if state == 2 and r.brain.grace <= 0 and r.stun <= 0 and r.safe <= 0 and r.position.x > -9 and (Vector2(r.vel.x, r.vel.z).length() > 0.8 or not r.grounded):
-			r.knock(Vector3(-15, 9, 0), 1.1)
+			r.knock(Vector3(-8, 9, 0), 1.1)
 			r.safe = 1.1
 			main.sound.play("bonk", 0.7)
 			main.shake(0.2)

@@ -6,7 +6,7 @@ func how(): return "Shove everybody off the table. It's getting smaller."
 func radius() -> float: return lerpf(r0, 2.4, clampf((t - 5) / 27, 0, 1))
 func build():
 	knockout = true
-	kick = 13.0
+	kick = 6.0
 	limit = 45
 	room(Color("4b3b78"), Color("5a4890"), Color("3a5f8a"))
 	top = Node3D.new()
@@ -18,6 +18,7 @@ func build():
 	Kit.tube(self, Vector3(0, -2.9, 0), 1.6, 0.9, 5, Kit.mat(Color("8a4a35")))
 func floor_at(p): return 0.0 if Vector2(p.x, p.z).length() < radius() else -100.0
 func tick(_dt):
+	kick = 6.0 + t * 0.17 # it gets meaner
 	var k := radius() / r0
 	top.scale = Vector3(k, 1, k)
 func think(r, dt):
@@ -27,5 +28,6 @@ func think(r, dt):
 	elif foe:
 		var out: Vector3 = foe.position.normalized()
 		go(r, foe.position - out * 0.7)
-	swing(r, foe, dt, 4)
+	var land: Vector3 = here + r.forward * 2.8
+	if t > 1.5 and land.length() < radius(): swing(r, foe, dt, 3) # don't dive off the edge
 	if foe and foe.lunge > 0 and randf() < dt * 5: r.want_jump = 0.1

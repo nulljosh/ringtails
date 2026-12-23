@@ -37,6 +37,7 @@ var tail: Array = []
 var legs: Array = []
 var arms: Array = []
 var stars := Node3D.new()
+var you := Label3D.new() # people get a name over their head, bots don't
 var blob: MeshInstance3D
 var hold := Node3D.new()
 var stride := 0.0
@@ -91,6 +92,16 @@ func _init(s: int) -> void:
 	for i in 4:
 		Kit.ball(stars, Vector3(cos(i * PI / 2) * 0.45, 0, sin(i * PI / 2) * 0.45), Vector3.ONE * 0.09, Kit.mat(Color("ffe14d"), 1.0))
 	stars.visible = false
+	you.font = load("res://assets/font.ttf")
+	you.font_size = 90
+	you.outline_size = 30
+	you.pixel_size = 0.0065
+	you.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	you.no_depth_test = true
+	you.modulate = tint.lightened(0.35)
+	you.outline_modulate = Color(0.1, 0.07, 0.12)
+	you.position.y = 2.35
+	add_child(you)
 	hold.position.y = 1.75
 	rig.add_child(hold)
 	blob = Kit.tube(self, Vector3.ZERO, 0.42, 0.42, 0.01, Kit.mat(Color(0, 0, 0, 0.35)), 16)
@@ -171,6 +182,9 @@ func step(dt: float, game) -> void:
 	cool = maxf(0, cool - dt)
 	want_jump = maxf(0, want_jump - dt)
 	stun = maxf(0, stun - dt)
+	if lunge > 0 and lunge <= dt: # the lunge runs out of puff
+		vel.x *= 0.35
+		vel.z *= 0.35
 	lunge = maxf(0, lunge - dt)
 	var free := stun <= 0 and lunge <= 0
 	if free:
@@ -246,6 +260,8 @@ func animate(dt: float, game) -> void:
 	for i in tail.size():
 		tail[i].rotation.y = sin(clock * (4 + run) - i * 0.7) * (0.16 + run * 0.012)
 		tail[i].rotation.x = 0.22 + idle * 0.03
+	you.visible = not bot and not out
+	you.text = title + "\nV"
 	stars.visible = stun > 0.15
 	stars.rotation.y += dt * 9
 	var y: float = game.floor_at(position)

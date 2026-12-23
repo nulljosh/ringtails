@@ -38,6 +38,7 @@ var hud: Hud
 var finished := false
 var driven := false # tests and films call tick themselves
 var film
+var crown := Node3D.new()
 
 func _ready() -> void:
 	sound = Sound.new()
@@ -46,7 +47,7 @@ func _ready() -> void:
 	add_child(fx)
 	light.rotation_degrees = Vector3(-58, -28, 0)
 	light.light_color = Color("fff0d8")
-	light.light_energy = 1.15
+	light.light_energy = 0.95
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 45
 	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -55,13 +56,16 @@ func _ready() -> void:
 	env.background_color = Color("171126")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("b9b4ff")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.42
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	cam.fov = 44
 	cam.far = 120
 	add_child(cam)
+	add_child(crown) # hovers over whoever is winning the party
+	Kit.tube(crown, Vector3.ZERO, 0.26, 0.32, 0.2, Kit.mat(Color("ffcf33"), 0.5, true))
+	for i in 6: Kit.tube(crown, Vector3(cos(i * TAU / 6) * 0.29, 0.2, sin(i * TAU / 6) * 0.29), 0.1, 0.0, 0.24, Kit.mat(Color("ffcf33"), 0.5))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new(self)
@@ -225,6 +229,15 @@ func award() -> void:
 func rank(r, old: bool) -> int:
 	if old: return before.get(r.seat, r.seat)
 	return by_seat.filter(func(o): return o.points > r.points or (o.points == r.points and o.seat < r.seat)).size()
+func leader(): # only when somebody is clearly ahead
+	var best = null
+	var tie := false
+	for r in by_seat:
+		if best == null or r.points > best.points:
+			best = r
+			tie = false
+		elif r.points == best.points: tie = true
+	return null if tie else best
 func after_scores() -> void:
 	if round_no < rounds:
 		next()
@@ -275,11 +288,20 @@ func tick(dt: float) -> void:
 				r.move = Vector2.ZERO
 				if r.cheer and r.grounded and s > 0.5: r.want_jump = 0.1
 				r.step(d, game)
+				if winners.has(r) and game.floor_at(r.position) < -50: # won in mid-air: bring them home
+					r.vel = Vector3.ZERO
+					r.position = r.position.move_toward(game.rest(r) + Vector3(0, 0.6, 0), dt * 12)
+					r.position.y = maxf(r.position.y, 0.3)
 			if winners.size() and randf() < dt * 5: fx.burst(winners[0].position + Vector3(randf_range(-2, 2), 3, 0), winners[0].tint, 20)
 			if s > 2.6: enter("scores")
 		"scores": if s > 5 and not film: after_scores()
 	for r in by_seat: r.animate(d, game)
 	fx.tick(d)
+	var top = leader()
+	crown.visible = top != null and top.visible and stage in ["play", "count", "end"]
+	if crown.visible:
+		crown.position = crown.position.lerp(top.position + Vector3(0, 2.55 + sin(real * 4) * 0.1, 0), minf(1, dt * 14))
+		crown.rotation.y += dt * 2
 	trauma = maxf(0, trauma - dt * 1.8)
 	aim(dt)
 func aim(dt: float) -> void:
@@ -294,4 +316,4 @@ func aim(dt: float) -> void:
 	cam.look_at(gaze)
 	var j := trauma * trauma * 0.45
 	cam.position += Vector3(sin(real * 71), sin(real * 83), 0) * j
-	light.light_energy = lerpf(light.light_energy, 1.15 * glow, minf(1, dt * 10))
+	light.light_energy = lerpf(light.light_energy, 0.95 * glow, minf(1, dt * 10))

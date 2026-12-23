@@ -9,10 +9,9 @@ What we learned from the two games that inspired it:
 The first version (in `flat/`) had a board and turns. Too much waiting, so both are gone.
 
 ## Order of work
-The 2D version is a poor party game next to the two that inspired it. Those are 3D, online, and you run around freely. The next version is a rebuild.
-- [ ] 0.3 3D rebuild in Godot, **in progress in `godot/`** (started 2026-12-23 on the iMac session; don't start a second one). No board and no turns: eight 30-second games back to back, everyone running, jumping and shoving at once. Local and bots first, then online and paint and hide
+- [x] 0.3 3D rebuild in Godot, in `godot/`, and in the browser at ringtails.jaybulb.com. No board and no turns: eight 30-second games back to back, everyone running, jumping and shoving at once. Local and bots. Online, and paint and hide in 3D, are still to do
 - [ ] 0.4 Play it with real people and fix what isn't funny. Controllers. Paint and hide as a party round
-- [ ] 0.5 New trailer with the party in it. Script is `godot/src/trailer.gd`, filmed on GitHub with every push
+- [x] 0.5 New trailer with the party in it. Script is `godot/src/trailer.gd`, filmed on GitHub with every push
 - [ ] 1.0 Steam
 
 ## Steam

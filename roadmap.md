@@ -9,8 +9,8 @@ What we learned from the two games that inspired it:
 The first version (in `flat/`) had a board and turns. Too much waiting, so both are gone.
 
 ## Order of work
-- [x] 0.3 3D rebuild in Godot, in `godot/`, and in the browser at ringtails.jaybulb.com. No board and no turns: eight 30-second games back to back, everyone running, jumping and shoving at once. Local and bots. Online, and paint and hide in 3D, are still to do
-- [ ] 0.4 Play it with real people and fix what isn't funny. Controllers. Paint and hide as a party round
+- [x] 0.3 3D rebuild in Godot, in `godot/`, and in the browser at ringtails.jaybulb.com. No board and no turns: eight 30-second games back to back, everyone running, jumping and shoving at once. Local and bots. Online is still to do
+- [ ] 0.4 Play it with real people and fix what isn't funny. Paint and hide is in as a party round, and gamepads can start, pause and leave. Neither has been tried by real people yet
 - [x] 0.5 New trailer with the party in it. Script is `godot/src/trailer.gd`, filmed on GitHub with every push
 - [ ] 1.0 Steam
 

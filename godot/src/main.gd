@@ -1,6 +1,6 @@
 extends Node3D
 # Runs the party: lobby, title card, countdown, game, scores, podium.
-const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut"]
+const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut", "hide"]
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
 const TOUCH := 3 # one player on a phone's screen
 const PADS := 10 # device numbers from here up are gamepads
@@ -10,7 +10,7 @@ const KEYS := [
 	[KEY_I, KEY_K, KEY_J, KEY_L, KEY_U, KEY_O]]
 # Now and then a round gets one of these. The list after each says which games it would ruin.
 const TWISTS := {
-	"Moon Gravity": [], "Big Heads": [], "Zoomies": ["lights"], "Slippery Paws": ["lights", "crumble", "rumble"], "Mega Shove": ["rumble", "spin"]}
+	"Moon Gravity": [], "Big Heads": [], "Zoomies": ["lights"], "Slippery Paws": ["lights", "crumble", "rumble", "hide"], "Mega Shove": ["rumble", "spin"]}
 var twist := ""
 var pull := 1.0 # gravity
 var pace := 1.0 # running speed
@@ -91,6 +91,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	# An iPad says it's a Mac, but no real Mac has a touchscreen.
 	set_touchy(OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android") or (OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available()))
+	Input.joy_connection_changed.connect(unplugged)
 	lounge()
 	var args := OS.get_cmdline_user_args()
 	if args.has("--qa"):
@@ -160,6 +161,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: # or a held key sticks
 		down.clear()
 		let_go()
+func unplugged(d: int, on: bool) -> void: # a flat battery shouldn't cost you the round
+	if not on and humans.has(PADS + d) and stage in ["count", "play"]: paused = true
 func set_touchy(x: bool) -> void:
 	touchy = x
 	get_viewport().scaling_3d_scale = 0.7 if x else 1.0 # phone screens have far more dots than they need
@@ -233,7 +236,14 @@ func _input(e: InputEvent) -> void:
 			var far := thumb_at - thumb_from
 			if far.length() > Hud.REACH: thumb_from = thumb_at - far.normalized() * Hud.REACH # the stick follows a wandering thumb
 	elif e is InputEventJoypadButton and e.pressed:
-		if e.button_index == JOY_BUTTON_START: onward()
+		if e.button_index == JOY_BUTTON_START:
+			if stage == "lounge": join(PADS + e.device) # or START alone would seat you at the keyboard
+			if stage in ["count", "play", "end"]: paused = not paused
+			else: onward()
+		elif e.button_index == JOY_BUTTON_BACK:
+			if paused: lounge()
+		elif stage == "lounge" and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+			set_crowd(crowd + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false

@@ -243,6 +243,25 @@ func rules() -> void:
 	ok(a.score > 1.9 and b.score == 0, "holding scores")
 	m.game.on_hit(b, a)
 	ok(m.game.who == null, "a shove drops the doughnut")
+	play("hide")
+	a.position = Vector3(m.game.pots[0].position.x, 0, 0)
+	run_for(0.05)
+	var coat: int = a.brain.coat
+	ok(coat == m.game.pot_hue[0], "a puddle paints you")
+	a.position = m.game.centre(m.game.hue.find(coat))
+	b.position = Vector3.ZERO
+	m.game.dye(c, (coat + 1) % 4)
+	c.position = m.game.centre(m.game.hue.rfind(coat))
+	m.game.state = 1
+	m.game.left = 0
+	run_for(0.6)
+	ok(not a.brain.has("seen") and b.brain.has("seen") and c.brain.has("seen"), "only the right colour on the right rug hides you")
+	c.position = Vector3.ZERO # or it might tumble into a
+	run_for(1.2)
+	ok(a.score == 1 and b.score == 0 and a.brain.coat == -1, "hiding scores, then the paint washes off")
+	m.game.dye(a, 2)
+	m.game.on_hit(a, b)
+	ok(b.brain.coat == 2, "a shove spreads your paint")
 	for x in m.TWISTS:
 		play("paint")
 		m.twisted(x)
@@ -264,6 +283,21 @@ func rules() -> void:
 	m.onward()
 	ok(m.stage == "card" and m.humans == [0] and not m.by_seat[0].bot, "ENTER alone puts you in the game")
 	m.lounge()
+	m.humans = []
+	m.set_crowd(4)
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	ok(m.crowd == 5 and m.humans.is_empty(), "RB adds a bot")
+	pad(JOY_BUTTON_START)
+	ok(m.stage == "card" and m.humans == [10], "START alone puts the gamepad in the game")
+	m.enter("play")
+	pad(JOY_BUTTON_START)
+	ok(m.paused, "START pauses")
+	pad(JOY_BUTTON_START)
+	ok(not m.paused, "and carries on")
+	m.unplugged(0, false)
+	ok(m.paused, "a gamepad that drops out pauses")
+	pad(JOY_BUTTON_BACK)
+	ok(m.stage == "lounge" and not m.paused, "BACK leaves")
 
 func party(n: int) -> void: # whole parties, all bots
 	var wins := {}
@@ -276,7 +310,7 @@ func party(n: int) -> void: # whole parties, all bots
 		seed(n * 10 + again)
 		m.lounge()
 		m.set_crowd(n)
-		m.rounds = 8
+		m.rounds = m.GAMES.size()
 		m.party()
 		var clock := 0.0
 		var was := ""

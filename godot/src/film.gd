@@ -1,6 +1,6 @@
 extends RefCounted
 # Plays by itself for the QA video. --film lounge,rumble,paint shows those, in that order.
-const LONG := {rumble = 24.0, crumble = 15.0, snacks = 17.0, lights = 15.0, alarm = 20.0, spin = 22.0, paint = 14.0, doughnut = 14.0}
+const LONG := {rumble = 24.0, crumble = 15.0, snacks = 17.0, lights = 15.0, alarm = 20.0, spin = 22.0, paint = 14.0, hide = 16.0, doughnut = 14.0}
 var reel: Array = []
 var held := 0.0
 func begin(m) -> void:
@@ -8,7 +8,7 @@ func begin(m) -> void:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find("--film") + 1
 	reel = Array(args[i].split(",")) if i < args.size() else ["lounge"] + LONG.keys() + ["scores", "podium"]
-	m.rounds = 8
+	m.rounds = LONG.size()
 	m.set_crowd(8)
 	for r in m.by_seat: r.points = 0
 	if reel[0] == "lounge": reel.pop_front()

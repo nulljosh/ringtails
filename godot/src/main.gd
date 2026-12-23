@@ -233,7 +233,11 @@ func _input(e: InputEvent) -> void:
 			var far := thumb_at - thumb_from
 			if far.length() > Hud.REACH: thumb_from = thumb_at - far.normalized() * Hud.REACH # the stick follows a wandering thumb
 	elif e is InputEventJoypadButton and e.pressed:
-		if e.button_index == JOY_BUTTON_START: onward()
+		if e.button_index == JOY_BUTTON_START:
+			if not paused and stage in ["count", "play", "end"]: paused = true
+			else: onward()
+		elif e.button_index == JOY_BUTTON_BACK:
+			if paused: lounge()
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false

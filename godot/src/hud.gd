@@ -56,7 +56,7 @@ func place() -> void: # who shows where, and has anything changed?
 		p.says([lobby, cw, r != null, r.bot, r.device, r.out, r.points, main.game.label(r)] if r else [lobby, cw])
 	cards[8].visible = lobby
 	cards[8].says([size, main.touchy])
-	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
+	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright(), Input.get_connected_joypads().size()])
 	cards[10].visible = main.touchy and main.stage in ["lounge", "count", "play", "end"]
 	cards[10].says([size, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
 func start_box() -> Rect2: return Rect2(size.x / 2 - 205, 222, 410, 60)
@@ -196,7 +196,9 @@ func curtain() -> void:
 				var r := Rect2(x[0].position + size / 2, x[0].size)
 				panel(r, x[2], 45, 4)
 				words(x[1], r.get_center().x, r.get_center().y, 36, INK, 0.5, 0)
-		else: words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
+		else:
+			words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
+			if Input.get_connected_joypads(): words("Gamepad: START carry on      BACK leave the party", w / 2, h * 0.62, 30, GOLD)
 	if main.fade > 0: on.draw_rect(Rect2(0, 0, w, h), Color(INK, main.fade))
 	if main.upright():
 		on.draw_rect(Rect2(0, 0, w, h), INK)

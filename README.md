@@ -33,7 +33,7 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 | Gamepad | Stick | A | X |
 | Phone | Left thumb | Jump button | Shove button |
 
-Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
+Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses. On a gamepad, Start starts the party and pauses a game, and Back leaves while it's paused.
 
 ## Run it from the code
 

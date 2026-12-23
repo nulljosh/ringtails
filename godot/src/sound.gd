@@ -20,8 +20,8 @@ func _init() -> void:
 	music.volume_db = -8
 	add_child(music)
 func play(n: String, pitch := 1.0, db := -5.0) -> void:
+	var x: String = ALSO[n].pick_random() if ALSO.has(n) else n # picked even when quiet, or online games would drift apart
 	if hush: return
-	var x: String = ALSO[n].pick_random() if ALSO.has(n) else n
 	log[x] = log.get(x, 0) + 1
 	if not is_inside_tree(): return
 	var p: AudioStreamPlayer = pool[turn]

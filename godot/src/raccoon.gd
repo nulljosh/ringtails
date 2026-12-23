@@ -302,7 +302,7 @@ func animate(dt: float, game) -> void:
 		tail[i].rotation.y = sin(clock * (4 + run) - i * 0.7) * (0.16 + run * 0.012)
 		tail[i].rotation.x = 0.22 + idle * 0.03
 	you.visible = not bot and not out
-	you.text = title + "\nV"
+	you.text = ("YOU" if game.main.net.on and game.main.net.seat == seat else title) + "\nV"
 	stars.visible = stun > 0.15
 	stars.rotation.y += dt * 9
 	var y: float = game.floor_at(position)

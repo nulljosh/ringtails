@@ -1,7 +1,15 @@
-// ringtails.jaybulb.com is static files. This only runs for the game's engine and the videos.
+export { Room } from "./room.js";
+// ringtails.jaybulb.com is static files. This only runs for the game's engine, the videos and online parties.
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const room = /^\/room\/([A-Z]{4})$/.exec(url.pathname);
+    if (room) {
+      const from = req.headers.get("Origin"); // the Mac and Windows games don't send one
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("Rooms are for the game.", { status: 426 });
+      if (from && from !== url.origin && new URL(from).host !== url.host) return new Response("Not from here.", { status: 403 });
+      return env.ROOMS.getByName(room[1]).fetch(req);
+    }
     if (url.pathname === "/play/index.wasm") { // 39 MB is over Cloudflare's limit for one file, so it is stored and sent zipped
       const r = await env.ASSETS.fetch(new Request(new URL("/play/index.wasm.gz", url), req));
       if (r.status !== 200) return r;

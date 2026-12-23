@@ -53,12 +53,29 @@ func place() -> void: # who shows where, and has anything changed?
 		if not p.visible: continue
 		p.position = Vector2(size.x / 2 + (i - (n - 1) / 2.0) * (cw + 8) - cw / 2, size.y - (84 if lobby else 72))
 		var r = main.by_seat[i] if i < main.by_seat.size() else null
-		p.says([lobby, cw, r != null, r.bot, r.device, r.out, r.points, main.game.label(r)] if r else [lobby, cw])
+		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, main.game.label(r)] if r else [lobby, cw])
 	cards[8].visible = lobby
 	cards[8].says([size, main.touchy])
 	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
 	cards[10].visible = main.touchy and main.stage in ["lounge", "count", "play", "end"]
 	cards[10].says([size, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
+func pills() -> Array: # the small buttons in the lobby: where, what they say, what they do
+	var net: Online = main.net
+	var keys := func(s: String, k: String) -> String: return s if main.touchy else "%s  (%s)" % [s, k]
+	var l := Rect2(size.x / 2 - 205, 294, 200, 48)
+	var r := Rect2(size.x / 2 + 5, 294, 200, 48)
+	if net.sock == null: return [[l, keys.call("Play online", "H"), net.host], [r, keys.call("Join a friend", "G"), net.ask]]
+	l.position.y = 338
+	r.position.y = 338
+	if net.hosting: return [[l, "Send link" if main.touchy else "Copy link  (H)", net.share], [r, "Leave", main.quit]]
+	return [[Rect2(size.x / 2 - 100, 338, 200, 48), "Leave", net.leave]]
+func poke(at: Vector2) -> bool:
+	if main.stage != "lounge" or main.paused: return false
+	for x in pills():
+		if x[0].grow(4).has_point(at):
+			x[2].call()
+			return true
+	return false
 func start_box() -> Rect2: return Rect2(size.x / 2 - 205, 222, 410, 60)
 func seat_at(at: Vector2) -> int: # a card along the bottom of the lobby
 	if at.y < size.y - 88: return -1
@@ -147,7 +164,15 @@ func _draw() -> void:
 			words("A party for raccoons. In somebody else's house.", w / 2, 184, 27, CREAM)
 			var on := 0.75 + 0.25 * sin(clock * 5)
 			panel(start_box(), Color(GOLD, 1), 30, 4)
-			words("Tap to start" if main.touchy else "ENTER to start" if Input.get_connected_joypads().is_empty() else "ENTER or START", w / 2, 252, 32, INK.lightened(1 - on), 0.5, 0)
+			var news: String = main.net.line()
+			if news:
+				var wide_ := font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48
+				panel(Rect2(w / 2 - wide_ / 2, 290, wide_, 42), Color(INK, 0.8), 21)
+				words(news, w / 2, 311, 24, CREAM, 0.5, 0)
+			for x in pills():
+				panel(x[0], Color(INK, 0.8), 24, 0)
+				words(x[1], x[0].get_center().x, x[0].get_center().y, 20, GOLD, 0.5, 0)
+			words("Waiting for the host" if main.net.sock and not main.net.hosting else "Tap to start" if main.touchy else "ENTER to start" if Input.get_connected_joypads().is_empty() else "ENTER or START", w / 2, 252, 32, INK.lightened(1 - on), 0.5, 0)
 		"card":
 			var slide := pop(s)
 			draw_rect(Rect2(0, 0, w, h), Color(INK, 0.45 * minf(1, s * 4)))
@@ -157,7 +182,7 @@ func _draw() -> void:
 			words(main.game.title(), w / 2 + off, h * 0.45, 104, CREAM)
 			words(main.game.how(), w / 2 - off, h * 0.585, 30, CREAM)
 			var keys := ["WASD run     SPACE jump     F shove", "ARROWS run     PERIOD jump     SLASH shove", "IJKL run     U jump     O shove"]
-			if main.humans.size() == 1 and not main.touchy: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
+			if main.humans.size() == 1 and not main.touchy and not main.net.on: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
 			if main.twist and s > 0.7:
 				var k := pop(s - 0.7)
 				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)
@@ -190,7 +215,7 @@ func curtain() -> void:
 	var h := size.y
 	if main.paused:
 		on.draw_rect(Rect2(0, 0, w, h), Color(INK, 0.7))
-		words("Paused", w / 2, h * 0.4, 110, CREAM)
+		words("Leave the party?" if main.net.on else "Paused", w / 2, h * 0.4, 110, CREAM)
 		if main.touchy:
 			for x in [[CARRY_ON, "Carry on", GOLD], [LEAVE, "Leave", CREAM]]:
 				var r := Rect2(x[0].position + size / 2, x[0].size)

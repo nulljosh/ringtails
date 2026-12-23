@@ -24,7 +24,7 @@ h1 { font: 400 clamp(72px, 15vw, 208px)/.9 Lilita, sans-serif; color: var(--gold
 section { max-width: 1240px; margin: 0 auto; padding: 96px 24px 0; }
 h2 { font: 400 clamp(40px, 6vw, 72px)/1.05 Lilita, sans-serif; text-align: center; text-wrap: balance; }
 .lead { max-width: 640px; margin: 16px auto 0; text-align: center; color: var(--soft); font-size: 21px; line-height: 28px; text-wrap: balance; }
-.games { list-style: none; padding: 0; margin-top: 48px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px 16px; }
+.games { list-style: none; padding: 0; margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 16px; }
 .games img, .pair img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; background: var(--card); }
 h3 { font-size: 21px; line-height: 28px; font-weight: 600; margin-top: 12px; }
 .games p, .pair p { color: var(--soft); margin-top: 4px; }
@@ -49,5 +49,4 @@ dialog::backdrop { background: rgb(8 8 12 / .88); }
 .text h1 { font-size: 48px; line-height: 1.05; color: var(--text); text-transform: none; }
 .text p { margin-top: 16px; }
 .text h2 { font-family: inherit; font-size: 21px; line-height: 28px; font-weight: 600; text-align: left; margin-top: 32px; }
-@media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 600px) { section { padding-top: 64px; } .pair { grid-template-columns: 1fr; } .games { gap: 24px 12px; } .games h3 { font-size: 17px; line-height: 24px; } .games p { font-size: 15px; line-height: 20px; } th, td { padding: 12px 0 12px 12px; font-size: 14px; } kbd { min-width: 24px; padding: 0 4px; margin-right: 2px; font-size: 13px; } }
+@media (max-width: 600px) { section { padding-top: 64px; } .pair { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr 1fr; gap: 24px 12px; } .games li:last-child { grid-column: span 2; } .games h3 { font-size: 17px; line-height: 24px; } .games p { font-size: 15px; line-height: 20px; } th, td { padding: 12px 0 12px 12px; font-size: 14px; } kbd { min-width: 24px; padding: 0 4px; margin-right: 2px; font-size: 13px; } }

@@ -42,6 +42,7 @@ jobs:
           - { n: 7, reel: "spin" }
           - { n: 8, reel: "paint" }
           - { n: 9, reel: "doughnut,scores,podium" }
+          - { n: 10, reel: "hide" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot
@@ -94,7 +95,7 @@ jobs:
         with: { pattern: "reel*", merge-multiple: true }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          for i in 1 2 3 4 5 6 7 8 9; do echo "file reel$i.mp4"; done > list.txt
+          for i in 1 2 3 4 5 6 7 8 10 9; do echo "file reel$i.mp4"; done > list.txt
           ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy -movflags +faststart ringtails-qa.mp4
       - uses: actions/upload-artifact@v4
         with: { name: video, path: ringtails-qa.mp4, retention-days: 14 }

@@ -38,13 +38,19 @@ Press any of your keys to join, then Enter to start. `-` and `+` change the numb
 
 On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of raccoons.
 
+## Play online
+
+Press `H` in the lobby, or tap Play online, and send your friends the link. They can also press `G` and type the four letter code. Everybody plays on their own computer or phone, up to eight of you, and bots fill the rest. The host starts the party. If you turn up late, you're in the next one.
+
+Everybody needs the same version, so the simplest thing is for everybody to use the website. The Mac, Windows and Linux games can only play others of the same kind.
+
 ## Run it from the code
 
 It's early, and there are no downloads yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web. So far people have only played it on macOS 13; the browser version is checked in Chrome, Safari's engine and an imitation phone, not on a real phone yet.
 
 Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. All the sound comes from `godot/tools/audio.py`.
 
-The website is in `site/`. `sh site/deploy.sh` builds it from the latest good run on GitHub and puts it live.
+The website is in `site/`, with the small server that online parties go through (`site/room.js`, tested with `node site/test-room.mjs` while `wrangler dev` runs). `sh site/deploy.sh` builds it from the latest good run on GitHub and puts it live.
 
 Every push is tested, filmed and built for each platform on GitHub, under Actions.
 

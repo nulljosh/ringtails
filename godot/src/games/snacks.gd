@@ -1,5 +1,6 @@
 extends MiniGame
 var loose := []
+var made := 0 # numbers the snacks, the same on every computer online
 var next := 0.0
 var spots := [Vector3(0, 0, -4.6), Vector3(7.2, 0, 0.5), Vector3(-7.2, 0, 0.5)]
 var spot := 0
@@ -35,7 +36,8 @@ func drop(from = null):
 	add_child(n)
 	snack(n, Vector3.ZERO, loose.size())
 	n.position = Vector3(randf_range(-8, 8), randf_range(7, 11), randf_range(-5, 5)) if from == null else from
-	loose.append({node = n, v = Vector3.ZERO if from == null else Vector3(randf_range(-4, 4), 7, randf_range(-4, 4)), wait = 0.0 if from == null else 0.6})
+	made += 1
+	loose.append({node = n, id = made, v = Vector3.ZERO if from == null else Vector3(randf_range(-4, 4), 7, randf_range(-4, 4)), wait = 0.0 if from == null else 0.6})
 func snack(n: Node3D, p: Vector3, k: int):
 	match k % 3:
 		0: Kit.ball(n, p, Vector3(0.28, 0.12, 0.28), Kit.mat(Color("c9863f"), 0, true))
@@ -107,7 +109,7 @@ func think(r, dt):
 		var best = null
 		var far := INF
 		for l in loose:
-			var d: float = Vector2(l.node.position.x - r.position.x, l.node.position.z - r.position.z).length() + maxf(0, l.node.position.y - 1) * 0.6 + (int(l.node.get_instance_id()) + r.seat) % 5 * 0.4
+			var d: float = Vector2(l.node.position.x - r.position.x, l.node.position.z - r.position.z).length() + maxf(0, l.node.position.y - 1) * 0.6 + (l.id + r.seat) % 5 * 0.4
 			if d < far:
 				far = d
 				best = l

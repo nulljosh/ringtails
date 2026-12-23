@@ -4,6 +4,7 @@ const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
 const TOUCH := 3 # one player on a phone's screen
 const PADS := 10 # device numbers from here up are gamepads
+const NET := 100 # and from here up, people playing online, by seat
 const KEYS := [
 	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_F],
 	[KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_PERIOD, KEY_SLASH],
@@ -54,6 +55,7 @@ var gaze := Vector3.ZERO
 var sound: Sound
 var fx: Fx
 var hud: Hud
+var net: Online
 var finished := false
 var driven := false # tests and films call tick themselves
 var film
@@ -89,6 +91,8 @@ func _ready() -> void:
 	add_child(layer)
 	hud = Hud.new(self)
 	layer.add_child(hud)
+	net = Online.new(self)
+	add_child(net)
 	# An iPad says it's a Mac, but no real Mac has a touchscreen.
 	set_touchy(OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android") or (OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available()))
 	Input.joy_connection_changed.connect(unplugged)
@@ -112,10 +116,13 @@ func _process(dt: float) -> void:
 		return
 	dt = minf(dt, 0.05)
 	if film: film.tick(self, dt)
-	tick(dt)
+	if net.on: net.run(dt)
+	else: tick(dt)
 
 # MARK: people
-func device_name(d: int) -> String: return ["WASD", "Arrows", "IJKL", "Touch"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
+func device_name(d: int) -> String:
+	if d >= NET: return "You" if d - NET == net.seat else "Online"
+	return ["WASD", "Arrows", "IJKL", "Touch"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
 func crew(seats: int) -> void: # raccoons for the lobby, people first
 	for r in by_seat: r.free()
 	by_seat = []
@@ -150,6 +157,9 @@ func join(d: int) -> void:
 	hud.say("%s joined" % r.title, r.tint)
 	fx.burst(r.position + Vector3(0, 1, 0), r.tint, 30)
 func press(d: int, jump: bool, shove: bool) -> void:
+	if net.on:
+		net.want |= int(jump) + 2 * int(shove)
+		return
 	if stage == "lounge" and not humans.has(d):
 		join(d)
 		return
@@ -176,8 +186,9 @@ func finger(i: int, at: Vector2) -> void:
 	if upright(): return
 	if paused:
 		if hud.CARRY_ON.has_point(at - hud.size / 2): paused = false
-		elif hud.LEAVE.has_point(at - hud.size / 2): lounge()
+		elif hud.LEAVE.has_point(at - hud.size / 2): quit()
 		return
+	if hud.poke(at): return
 	match stage:
 		"card", "podium":
 			onward()
@@ -188,11 +199,11 @@ func finger(i: int, at: Vector2) -> void:
 		"lounge":
 			var seat: int = hud.seat_at(at)
 			if hud.start_box().grow(24).has_point(at):
-				join(TOUCH)
+				if not net.on: join(TOUCH)
 				onward()
 				return
 			if seat >= 0:
-				if humans.has(TOUCH): set_crowd(seat + 1)
+				if net.on or humans.has(TOUCH): resize(seat + 1)
 				else: join(TOUCH)
 				return
 	if stage != "lounge" and at.x < 120 and at.y < 120:
@@ -207,8 +218,14 @@ func finger(i: int, at: Vector2) -> void:
 		thumb = i
 		thumb_from = at
 		thumb_at = at
-		if stage == "lounge": join(TOUCH)
+		if stage == "lounge" and not net.on: join(TOUCH)
+func quit() -> void:
+	if net.on: net.leave()
+	else: lounge()
 func _input(e: InputEvent) -> void:
+	if net.box.visible: # typing an address
+		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE: net.box.visible = false
+		return
 	if e is InputEventKey:
 		if e.echo: return
 		down[e.physical_keycode] = e.pressed
@@ -219,12 +236,22 @@ func _input(e: InputEvent) -> void:
 			if i >= 0: press(d, i == 4, i == 5)
 		match e.physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER: onward()
-			KEY_ESCAPE: if stage != "lounge": paused = not paused
-			KEY_BACKSPACE: if paused: lounge()
-			KEY_MINUS: if stage == "lounge": set_crowd(crowd - 1)
-			KEY_EQUAL: if stage == "lounge": set_crowd(crowd + 1)
+			KEY_ESCAPE: if stage != "lounge" or net.on: paused = not paused
+			KEY_BACKSPACE:
+				if paused: quit()
+			KEY_MINUS: if stage == "lounge": resize(crowd - 1)
+			KEY_EQUAL: if stage == "lounge": resize(crowd + 1)
+			KEY_H:
+				if stage == "lounge" and net.sock == null: net.host()
+				elif net.hosting: net.share()
+			KEY_G:
+				if stage == "lounge" and net.sock == null:
+					down.clear() # the box gets the keys from here, letting go included
+					net.ask()
+					get_viewport().set_input_as_handled() # or the box starts with a G in it
 			KEY_0: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touchy: hud.poke(e.position)
 	elif e is InputEventScreenTouch:
 		if e.pressed: finger(e.index, e.position)
 		else:
@@ -237,37 +264,44 @@ func _input(e: InputEvent) -> void:
 			if far.length() > Hud.REACH: thumb_from = thumb_at - far.normalized() * Hud.REACH # the stick follows a wandering thumb
 	elif e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_START:
-			if stage == "lounge": join(PADS + e.device) # or START alone would seat you at the keyboard
+			if stage == "lounge" and not net.on: join(PADS + e.device) # or START alone would seat you at the keyboard
 			if stage in ["count", "play", "end"]: paused = not paused
 			else: onward()
 		elif e.button_index == JOY_BUTTON_BACK:
-			if paused: lounge()
+			if paused: quit()
 		elif stage == "lounge" and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-			set_crowd(crowd + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+			resize(crowd + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false
-	elif stage == "lounge":
+	elif net.on: net.go = true # goes out with the host's next step, a guest's is ignored
+	else: advance()
+func resize(n: int) -> void:
+	if net.on: net.resize(n)
+	else: set_crowd(n)
+func advance() -> void:
+	if stage == "lounge":
 		if humans.is_empty(): join(0) # nobody wants to watch bots by accident
 		party()
 	elif stage == "card" and s > 0.5: enter("count")
 	elif stage == "scores" and s > 1: after_scores()
 	elif stage == "podium" and s > 2: lounge()
 func steer(r) -> void:
-	if r.device < 0: return
+	if r.device >= 0: r.move = net.moves[r.device - NET] if r.device >= NET else stick(r.device)
+func stick(device: int) -> Vector2:
 	var v := Vector2.ZERO
-	if r.device == TOUCH:
+	if device == TOUCH:
 		if thumb >= 0: v = (thumb_at - thumb_from) / (Hud.REACH * 0.7)
 		if v.length() < 0.2: v = Vector2.ZERO
-	elif r.device < PADS:
-		var k: Array = KEYS[r.device]
+	elif device < PADS:
+		var k: Array = KEYS[device]
 		v = Vector2(int(down.get(k[3], false)) - int(down.get(k[2], false)), int(down.get(k[1], false)) - int(down.get(k[0], false)))
 	else:
-		var d: int = r.device - PADS
+		var d := device - PADS
 		v = Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))
 		if v.length() < 0.2: v = Vector2.ZERO
 		v += Vector2(int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT)), int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN)) - int(Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)))
-	r.move = v.limit_length(1)
+	return v.limit_length(1)
 
 # MARK: the party
 func enter(x: String) -> void:
@@ -382,7 +416,7 @@ func mood(k: float) -> void: glow = k
 # MARK: time
 func tick(dt: float) -> void:
 	hud.tick(dt)
-	if paused or upright(): return
+	if (paused or upright()) and not net.on: return # nobody can stop the clock for everyone online
 	real += dt
 	s += dt
 	fade = maxf(0, fade - dt * 3)
@@ -459,10 +493,11 @@ func aim(dt: float) -> void:
 	for r in live: near += Vector3(r.position.x, 0, r.position.z) / live.size()
 	var to: Vector3 = near + Vector3(0, 1.6, 0) if stage == "end" else game.look + near * 0.22
 	gaze = gaze.lerp(to, minf(1, dt * (5 if stage == "end" else 2)))
-	var seat: Vector3 = game.view * (0.62 if stage == "end" else 1.0)
+	var seat: Vector3 = game.view * (0.62 if stage == "end" else 1.1 if touchy and stage != "lounge" else 1.0)
 	if stage in ["card", "count"]: seat = seat.rotated(Vector3.UP, (1 - minf(1, (s if stage == "card" else 9.0) / 3.4)) * 0.5)
 	cam.position = cam.position.lerp(gaze + seat, minf(1, dt * 4)) if fade <= 0.6 else gaze + seat
 	cam.look_at(gaze)
+	cam.v_offset = -0.9 if touchy and stage != "lounge" else 0.0 # up a bit, clear of the thumbs
 	var j := trauma * trauma * 0.45
 	cam.position += Vector3(sin(real * 71), sin(real * 83), 0) * j
 	light.light_energy = lerpf(light.light_energy, 0.95 * glow, minf(1, dt * 10))

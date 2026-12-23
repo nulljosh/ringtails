@@ -4,3 +4,8 @@ media/*.txt
 godot/.godot/
 godot/export/
 __pycache__/
+site/public/media/
+site/public/play/
+site/public/icon.svg
+site/public/font.ttf
+site/.wrangler/

@@ -92,6 +92,8 @@ func _init(s: int) -> void:
 		tail.append(seg)
 		at = seg
 	_hat()
+	Kit.weld(head, "head%d" % seat)
+	Kit.weld(rig, "body%d" % seat)
 	for at_ in [Vector3(0.24, 0.82, 0.3), Vector3(-0.28, 0.5, 0.28), Vector3(0.1, 0.42, 0.42), Vector3(-0.36, 0.86, 0.12), Vector3(0.3, 1.34, 0.32)]:
 		var b := Kit.ball(rig, at_, Vector3(0.13, 0.1, 0.07), Kit.mat(Color("c81e4a")))
 		b.visible = false

@@ -262,25 +262,28 @@ func room(floor_a: Color, floor_b: Color, wall: Color, y := -5.0) -> void:
 	m.set_shader_parameter("a", floor_a)
 	m.set_shader_parameter("b", floor_b)
 	g.material_override = m
-	Kit.box(self, Vector3(0, y + 12, -17), Vector3(110, 24, 1), Kit.mat(wall))
-	Kit.box(self, Vector3(0, y + 0.6, -16.3), Vector3(110, 1.2, 0.5), Kit.mat(wall.lightened(0.35)))
+	var set_dressing := Node3D.new()
+	add_child(set_dressing)
+	Kit.box(set_dressing, Vector3(0, y + 12, -17), Vector3(110, 24, 1), Kit.mat(wall))
+	Kit.box(set_dressing, Vector3(0, y + 0.6, -16.3), Vector3(110, 1.2, 0.5), Kit.mat(wall.lightened(0.35)))
 	for x in [-13.0, 13.0]:
-		Kit.box(self, Vector3(x, y + 9, -16.4), Vector3(7, 7, 0.4), Kit.mat(Color("f7ead2")))
-		Kit.box(self, Vector3(x, y + 9, -16.2), Vector3(6, 6, 0.4), Kit.mat(Color("2b3f8f"), 0.7))
-		Kit.box(self, Vector3(x, y + 9, -15.95), Vector3(0.25, 6, 0.2), Kit.mat(Color("f7ead2")))
-		Kit.box(self, Vector3(x, y + 9, -15.95), Vector3(6, 0.25, 0.2), Kit.mat(Color("f7ead2")))
-		Kit.ball(self, Vector3(x + 1.4, y + 10.6, -15.95), Vector3(0.7, 0.7, 0.1), Kit.mat(Color("fff6c9"), 1.2))
-	furnish(y, wall)
+		Kit.box(set_dressing, Vector3(x, y + 9, -16.4), Vector3(7, 7, 0.4), Kit.mat(Color("f7ead2")))
+		Kit.box(set_dressing, Vector3(x, y + 9, -16.2), Vector3(6, 6, 0.4), Kit.mat(Color("2b3f8f"), 0.7))
+		Kit.box(set_dressing, Vector3(x, y + 9, -15.95), Vector3(0.25, 6, 0.2), Kit.mat(Color("f7ead2")))
+		Kit.box(set_dressing, Vector3(x, y + 9, -15.95), Vector3(6, 0.25, 0.2), Kit.mat(Color("f7ead2")))
+		Kit.ball(set_dressing, Vector3(x + 1.4, y + 10.6, -15.95), Vector3(0.7, 0.7, 0.1), Kit.mat(Color("fff6c9"), 1.2))
+	furnish(set_dressing, y, wall)
 	for i in 15: # fairy lights
 		var x := -21.0 + i * 3.0
-		Kit.ball(self, Vector3(x, y + 14.5 - absf(sin(i * PI / 5)) * 1.3, -15.6), Vector3.ONE * 0.3, Kit.mat(Raccoon.TINTS[i % 8], 1.6))
-func furnish(y: float, wall: Color) -> void: # giant furniture along the back wall, a different line-up each room
+		Kit.ball(set_dressing, Vector3(x, y + 14.5 - absf(sin(i * PI / 5)) * 1.3, -15.6), Vector3.ONE * 0.3, Kit.mat(Raccoon.TINTS[i % 8], 1.6))
+	Kit.weld(set_dressing, "room" + get_script().resource_path, true)
+func furnish(home: Node3D, y: float, wall: Color) -> void: # giant furniture along the back wall, a different line-up each room
 	var pick := absi(title().hash()) % 4
 	var at := [-7.0, 0.0, 7.0, 20.5, -20.5]
 	for i in at.size():
 		var n := Node3D.new()
 		n.position = Vector3(at[i], y, -14.6)
-		add_child(n)
+		home.add_child(n)
 		match (i + pick) % 4:
 			0: # bookshelf
 				var wood := Kit.mat(Color("9a5b3a"), 0, true)

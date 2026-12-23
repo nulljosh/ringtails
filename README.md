@@ -32,11 +32,17 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 
 Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
-## Run it
+## Play it
+
+**[ringtails.jaybulb.com](https://ringtails.jaybulb.com)** runs it in your browser.
+
+## Run it from the code
 
 It's early and there is no release yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. It uses Godot's simplest renderer, so older computers are fine. It builds for Mac, Windows, Linux and the web, and is tested on macOS 13 so far.
 
 Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. All the sound comes from `godot/tools/audio.py`.
+
+The website is in `site/`. `sh site/deploy.sh` builds it from the latest good run on GitHub and puts it live.
 
 Every push is tested, filmed and built for each platform on GitHub, under Actions.
 

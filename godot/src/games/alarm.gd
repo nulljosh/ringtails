@@ -4,6 +4,7 @@ var clocks := [] # each: node, who, fuse, full, wait, beep
 func title(): return "Hot Alarm"
 func how(): return "Got the clock? Touch somebody, quick. It's going to blow."
 func build():
+	fizzy = true
 	knockout = true
 	limit = 75
 	room(Color("7a5a2e"), Color("8a6838"), Color("4a3f7d"))
@@ -58,6 +59,8 @@ func boom(c):
 	main.sound.play("boom")
 	main.fx.burst(r.position + Vector3(0, 1, 0), Color("ff9a2e"), 60)
 	main.shake(0.8)
+	main.slowly(0.35)
+	main.fx.splat(Vector3(r.position.x, 0, r.position.z), Color("5a3a2a"), 2.2)
 	for o in alive():
 		var d: Vector3 = o.position - r.position
 		if o != r and d.length() < 3.5: o.knock(d.normalized() * 8 + Vector3(0, 6, 0))

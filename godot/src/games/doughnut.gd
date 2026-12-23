@@ -7,6 +7,7 @@ const GOAL := 10.0
 func title(): return "Golden Doughnut"
 func how(): return "Hold the doughnut for %d seconds. Shove whoever has it." % int(GOAL)
 func build():
+	fizzy = true
 	limit = 40
 	room(Color("2c5f5a"), Color("35706a"), Color("8a3f5f"))
 	slab(Vector3(17, 0.8, 11.5), Color("b98cf0"))

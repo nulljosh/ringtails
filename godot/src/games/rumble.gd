@@ -5,6 +5,7 @@ func title(): return "Table Rumble"
 func how(): return "Shove everybody off the table. It's getting smaller."
 func radius() -> float: return lerpf(r0, 2.4, clampf((t - 5) / 27, 0, 1))
 func build():
+	fizzy = true
 	knockout = true
 	kick = 6.0
 	limit = 45

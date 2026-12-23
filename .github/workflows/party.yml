@@ -60,6 +60,29 @@ jobs:
             reel*.mp4
             sheet*.jpg
             film.log
+  trailer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null
+      - name: Film
+        run: |
+          timeout 1500 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1920x1080 --fixed-fps 30 --write-movie "$PWD/t.avi" -- --trailer > trailer.log 2>&1 || true
+          grep -E 'shot|ERROR' trailer.log | sort | uniq -c | sort -k3 -n | head -40
+          ffmpeg -loglevel error -y -i t.avi -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -af loudnorm=I=-14:TP=-1.5 -ar 48000 -c:a aac -b:a 192k -movflags +faststart ringtails-trailer.mp4
+          ffmpeg -loglevel error -y -i ringtails-trailer.mp4 -vf "fps=1,scale=480:-1,tile=6x7" -frames:v 1 trailer-sheet.jpg
+          ! grep -E 'SCRIPT ERROR|SHADER ERROR' trailer.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trailer
+          retention-days: 30
+          path: |
+            ringtails-trailer.mp4
+            trailer-sheet.jpg
+            trailer.log
   cut:
     needs: film
     runs-on: ubuntu-24.04

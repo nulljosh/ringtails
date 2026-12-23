@@ -9,6 +9,10 @@ var kick := 9.0 # how hard a shove lands
 var knockout := false # last one standing wins
 var view := Vector3(0, 13, 12.5) # camera seat, looking at `look`
 var look := Vector3(0, 0, 0.6)
+var clean := false # no jam here
+var fizzy := false # soda cans drop in
+var cans: Array = [] # each: node, v, fuse, by
+var next_can := 5.0
 
 func title() -> String: return ""
 func how() -> String: return ""
@@ -59,6 +63,11 @@ func physics(dt: float) -> void:
 					var dir: Vector3 = (d.normalized() + a.forward).normalized() if d.length() > 0.05 else a.forward
 					b.knock(dir * kick * main.punch + Vector3(0, 5.5, 0))
 					main.sound.play("bonk", randf_range(0.85, 1.2))
+					main.sound.play("oof", 0.8 + b.seat * 0.06)
+					if not a.bot or not b.bot: main.freeze(0.055)
+					if not clean:
+						b.mess(a.tint)
+						if floor_at(b.position) > -50: main.fx.splat(Vector3(b.position.x, floor_at(b.position), b.position.z), a.tint, 0.7)
 					main.fx.burst(b.position + Vector3(0, 1, 0), Color("fff3b0"), 10)
 					main.shake(0.16)
 					on_hit(a, b)
@@ -72,11 +81,90 @@ func physics(dt: float) -> void:
 				var push: Vector3 = (gap / len if len > 0.01 else Vector3(1, 0, 0)) * (Raccoon.RADIUS * 2 - len) * 0.5
 				a.position = keep_in(a.position - push, a)
 				o.position = keep_in(o.position + push, o)
+	fizz(dt)
 	if knockout:
 		for r in live:
 			if r.position.y < -3: lose(r)
 		if alive().size() <= 1: finish()
 	if t >= limit: finish()
+
+# Soda cans: shove one, it fizzes, it goes off.
+func soda(at: Vector3) -> Dictionary:
+	var n := Node3D.new()
+	add_child(n)
+	n.position = at
+	Kit.tube(n, Vector3(0, 0.42, 0), 0.32, 0.32, 0.72, Kit.mat(Color("ff3b6b"), 0.1, true))
+	Kit.tube(n, Vector3(0, 0.42, 0), 0.33, 0.33, 0.24, Kit.mat(Color("fff6e6")))
+	for y in [0.06, 0.8]: Kit.tube(n, Vector3(0, y, 0), 0.27, 0.27, 0.08, Kit.mat(Color("cfd6de")))
+	cans.append({node = n, v = Vector3.ZERO, fuse = -1.0, by = null})
+	return cans[-1]
+func fizz(dt: float) -> void:
+	next_can -= dt
+	if fizzy and next_can <= 0 and cans.size() < 2:
+		next_can = randf_range(6, 10)
+		for go_ in 12:
+			var at := Vector3(randf_range(-6, 6), 0, randf_range(-4, 4))
+			if floor_at(at) > -50 and keep_in(at, null).is_equal_approx(at):
+				soda(at + Vector3(0, 10, 0))
+				break
+	for c in cans.duplicate():
+		var n: Node3D = c.node
+		c.v.y -= 24 * dt
+		var was := n.position.y
+		n.position = keep_in(n.position + c.v * dt, null)
+		var y := floor_at(n.position)
+		if was >= y - 0.4 and n.position.y <= y:
+			n.position.y = y
+			c.v.y = -c.v.y * 0.4 if c.v.y < -3 else 0.0
+			c.v.x *= 1 - minf(1, dt * 1.5)
+			c.v.z *= 1 - minf(1, dt * 1.5)
+		if n.position.y < -12:
+			cans.erase(c)
+			n.queue_free()
+			continue
+		if c.fuse < 0:
+			for r in alive():
+				if r.lunge > 0 and r.position.distance_to(n.position) < 1.35 and (n.position - r.position).normalized().dot(r.forward) > 0.2:
+					c.fuse = 1.15
+					c.by = r
+					c.v = r.forward * 10.5 + Vector3(0, 3.5, 0)
+					main.sound.play("fizz")
+					break
+			continue
+		c.fuse -= dt
+		n.rotation.x += dt * 14
+		n.rotation.y += dt * 9
+		n.scale = Vector3.ONE * (1.25 - c.fuse * 0.2 + sin(t * 60) * 0.06)
+		main.fx.burst(n.position + Vector3(0, 0.6, 0), Color("ffe9f2"), 1)
+		for r in alive():
+			if r != c.by and c.fuse < 1.0 and r.position.distance_to(n.position) < 0.95: c.fuse = 0
+		if c.fuse <= 0: pop_can(c)
+func pop_can(c: Dictionary) -> void:
+	var at: Vector3 = c.node.position
+	cans.erase(c)
+	c.node.queue_free()
+	main.sound.play("boom", 1.35)
+	main.sound.play("splat", 0.8)
+	main.fx.burst(at + Vector3(0, 0.7, 0), Color("ff7aa8"), 60)
+	main.shake(0.6)
+	main.slowly(0.3)
+	if not clean and floor_at(at) > -50: main.fx.splat(Vector3(at.x, floor_at(at), at.z), Color("ff4f86"), 2.6)
+	for r in alive():
+		var d: Vector3 = r.position - at
+		d.y = 0
+		if d.length() < 3.0 and r.safe <= 0:
+			r.knock((d.normalized() if d.length() > 0.05 else Vector3.RIGHT) * kick * 1.15 + Vector3(0, 8, 0), 0.8)
+			r.mess(Color("ff4f86"))
+			on_hit(c.by, r)
+func eye_can(r, dt: float) -> void: # bots can't resist one either
+	for c in cans:
+		if c.fuse >= 0 or c.node.position.y > 0.5: continue
+		var d: Vector3 = c.node.position - r.position
+		d.y = 0
+		if d.length() < 2.4:
+			go(r, c.node.position)
+			if d.length() < 1.3 and d.normalized().dot(r.forward) > 0.6 and randf() < dt * 6: r.want_shove = true
+			return
 
 # Bots
 func go(r, to: Vector3, pace := 1.0) -> void:

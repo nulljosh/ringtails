@@ -63,8 +63,22 @@ func rules() -> void:
 	a.face = PI / 2
 	key(KEY_F, true)
 	key(KEY_F, false)
-	run_for(0.25)
+	run_for(0.32)
 	ok(b.stun > 0 and b.position.x > 0.5, "F shoves")
+	ok(m.fx.stains.size() > 3 and b.jam > 0 and b.smears[0].visible, "a shove leaves jam on the floor and on you")
+	run_for(1)
+	a.fresh(Vector3(-4, 0, 0))
+	b.fresh(Vector3(1.5, 0, 0))
+	c.fresh(Vector3(6, 0, 3))
+	a.face = PI / 2
+	var soda: Dictionary = m.game.soda(Vector3(-3, 0, 0))
+	run_for(0.1)
+	key(KEY_F, true)
+	key(KEY_F, false)
+	run_for(0.2)
+	ok(soda.fuse > 0, "a shove sets the can fizzing")
+	run_for(1.2)
+	ok(not m.game.cans.has(soda) and b.jam > 0 and c.jam <= 0, "the can goes off and only catches who is near")
 	key(KEY_ESCAPE, true)
 	ok(not m.paused, "ESC does nothing in the lobby")
 
@@ -199,7 +213,7 @@ func party(n: int) -> void: # whole parties, all bots
 	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
-			if not x.begins_with("music"): ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
+			if not x.begins_with("music") and x != "step": ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
 	print("TOP SCORES ", best)
 	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])

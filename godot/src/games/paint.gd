@@ -10,6 +10,7 @@ var live_can := false
 func title(): return "Paint the Floor"
 func how(): return "Your feet are wet paint. Cover the most floor. Grab the can for a big splat."
 func build():
+	clean = true
 	limit = 35
 	room(Color("35507a"), Color("3f5d8c"), Color("a8543f"))
 	slab(Vector3(NX * SIZE + 0.5, 0.8, NZ * SIZE + 0.5), Color("d9cfe6"))

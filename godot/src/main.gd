@@ -36,6 +36,10 @@ var humans: Array = [] # devices, in seat order
 var down := {}
 var trauma := 0.0
 var slow := 1.0
+var held := 0.0 # a hit just landed: everything stops for a blink
+var dreamy := 0.0 # slow motion left
+var rested := 0.0 # since the last slow motion
+var shot := {} # the trailer's camera
 var light := DirectionalLight3D.new()
 var glow := 1.0
 var env := Environment.new()
@@ -84,6 +88,9 @@ func _ready() -> void:
 	if args.has("--qa"):
 		driven = true
 		load("res://src/qa.gd").new().run(self, args)
+	elif args.has("--trailer"):
+		film = load("res://src/trailer.gd").new()
+		film.begin(self)
 	elif args.has("--film"):
 		film = load("res://src/film.gd").new()
 		film.begin(self)
@@ -197,6 +204,9 @@ func open(file: String) -> void:
 	game.build()
 	for i in players.size(): players[i].fresh(game.spawn(i, players.size()))
 	game.start()
+	fx.stains.clear()
+	held = 0
+	dreamy = 0
 	gaze = game.look
 	glow = 1.0
 	fade = 1.0
@@ -236,6 +246,7 @@ func next() -> void:
 	open(bag_name)
 	sound.tune("music_game", 1.12 if round_no == rounds else 1.0)
 	sound.play("whoosh", 0.6)
+	sound.play("yip", randf_range(0.9, 1.2))
 	enter("card")
 func placed() -> Array:
 	var p := by_seat.duplicate()
@@ -249,6 +260,14 @@ func award() -> void:
 		var place: int = p.filter(func(o): return o.score > r.score and not is_equal_approx(o.score, r.score)).size()
 		gains[r.seat] = PRIZES[place] * (2 if round_no == rounds else 1)
 		r.points += gains[r.seat]
+func note() -> void: # a line a game, kept on this computer only, so real play can guide the tuning
+	if driven or film or humans.is_empty(): return
+	var f := FileAccess.open("user://plays.log", FileAccess.READ_WRITE if FileAccess.file_exists("user://plays.log") else FileAccess.WRITE)
+	if f == null: return
+	f.seek_end()
+	var places := {}
+	for r in by_seat: places["%s%s" % [r.title, "" if r.bot else "*"]] = [snappedf(r.score, 0.1), gains[r.seat]]
+	f.store_line(JSON.stringify({game = game.title(), twist = twist, secs = snappedf(game.t, 0.1), fps = Engine.get_frames_per_second(), score_and_points = places}))
 func rank(r, old: bool) -> int:
 	if old: return before.get(r.seat, r.seat)
 	return by_seat.filter(func(o): return o.points > r.points or (o.points == r.points and o.seat < r.seat)).size()
@@ -270,8 +289,14 @@ func after_scores() -> void:
 	twisted("")
 	open("podium")
 	sound.play("win")
+	sound.play("cheer")
 	sound.tune("music_lounge", 1.1)
 	enter("podium")
+func freeze(secs: float) -> void: held = maxf(held, secs)
+func slowly(secs: float) -> void:
+	if rested > 3:
+		dreamy = secs
+		rested = 0
 func shake(k: float) -> void: trauma = minf(1, trauma + k)
 func mood(k: float) -> void: glow = k
 
@@ -283,12 +308,21 @@ func tick(dt: float) -> void:
 	s += dt
 	fade = maxf(0, fade - dt * 3)
 	var d := dt * slow
+	rested += dt
+	if held > 0:
+		held -= dt
+		d *= 0.04
+	elif dreamy > 0:
+		dreamy -= dt
+		d *= 0.3
 	match stage:
 		"lounge", "play", "podium":
 			if stage != "podium":
 				for r in players:
 					if r.out: continue
-					if r.bot: game.think(r, d)
+					if r.bot:
+						game.think(r, d)
+						game.eye_can(r, d)
 					else: steer(r)
 			game.t += d
 			game.tick(d)
@@ -297,6 +331,8 @@ func tick(dt: float) -> void:
 				award()
 				for r in winners: r.cheer = true
 				sound.play("win")
+				sound.play("cheer")
+				note()
 				slow = 0.3
 				enter("end")
 		"card": if s > 3.4: enter("count")
@@ -321,6 +357,7 @@ func tick(dt: float) -> void:
 		"scores": if s > 5 and not film: after_scores()
 	for r in by_seat: r.animate(d, game)
 	fx.tick(d)
+	fx.mop(game)
 	var top = leader()
 	crown.visible = top != null and top.visible and stage in ["play", "count", "end"]
 	if crown.visible:
@@ -329,6 +366,15 @@ func tick(dt: float) -> void:
 	trauma = maxf(0, trauma - dt * 1.8)
 	aim(dt)
 func aim(dt: float) -> void:
+	if shot:
+		shot.t = shot.get("t", 0.0) + dt
+		var u: float = shot.t / shot.secs
+		var on: Vector3 = shot.look
+		if shot.has("who") and is_instance_valid(shot.who): on += shot.who.position
+		gaze = gaze.lerp(on, 1.0 if shot.t <= dt * 1.5 else minf(1, dt * 7))
+		cam.position = gaze + shot.from.lerp(shot.to, u) + Vector3(sin(real * 71), sin(real * 83), 0) * trauma * trauma * 0.4
+		cam.look_at(gaze)
+		return
 	var near := Vector3.ZERO
 	var live: Array = winners if stage == "end" else by_seat.filter(func(r): return not r.out)
 	for r in live: near += Vector3(r.position.x, 0, r.position.z) / live.size()

@@ -41,6 +41,11 @@ var you := Label3D.new() # people get a name over their head, bots don't
 var blob: MeshInstance3D
 var hold := Node3D.new()
 var stride := 0.0
+var smears: Array = []
+var jam := 0.0 # seconds of sticky feet left
+var jam_c := Color.WHITE
+var walked := 0.0
+var foot := 1.0
 var squash := 0.0
 var squash_v := 0.0
 var clock := 0.0
@@ -87,6 +92,10 @@ func _init(s: int) -> void:
 		tail.append(seg)
 		at = seg
 	_hat()
+	for at_ in [Vector3(0.24, 0.82, 0.3), Vector3(-0.28, 0.5, 0.28), Vector3(0.1, 0.42, 0.42), Vector3(-0.36, 0.86, 0.12), Vector3(0.3, 1.34, 0.32)]:
+		var b := Kit.ball(rig, at_, Vector3(0.13, 0.1, 0.07), Kit.mat(Color("c81e4a")))
+		b.visible = false
+		smears.append(b)
 	stars.position.y = 1.95
 	rig.add_child(stars)
 	for i in 4:
@@ -164,7 +173,17 @@ func fresh(at: Vector3) -> void:
 	grounded = true
 	rig.rotation = Vector3.ZERO
 	for c in hold.get_children(): c.queue_free()
+	for b in smears: b.visible = false
+	jam = 0
 
+func mess(c: Color) -> void: # splattered: one more smear, and sticky feet
+	jam = 3.5
+	jam_c = c
+	for b in smears:
+		if not b.visible:
+			b.visible = true
+			b.material_override = Kit.mat(c)
+			break
 func knock(push: Vector3, secs := 0.55) -> void:
 	vel = push
 	stun = maxf(stun, secs)
@@ -255,6 +274,14 @@ func animate(dt: float, game) -> void:
 			arm_z = 0
 		arms[i].rotation.x = lerpf(arms[i].rotation.x, arm_x, minf(1, dt * 20))
 		arms[i].rotation.z = lerpf(arms[i].rotation.z, arm_z, minf(1, dt * 20))
+	jam = maxf(0, jam - dt)
+	walked += run * dt
+	if walked > 0.6:
+		walked = 0
+		foot = -foot
+		if grounded and not out:
+			if jam > 0 and not game.clean: game.main.fx.stain(position + forward.rotated(Vector3.UP, PI / 2) * 0.16 * foot, jam_c, 0.24)
+			if not bot: game.main.sound.play("step", randf_range(0.9, 1.15), -12)
 	head.rotation.z = idle * 0.05 + (sin(clock * 9) * 0.2 if cheer else 0.0)
 	head.scale = head.scale.lerp(Vector3.ONE * game.main.noggin, minf(1, dt * 6))
 	head.rotation.x = sin(clock * 2.1) * 0.04

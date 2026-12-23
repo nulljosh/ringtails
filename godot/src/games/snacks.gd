@@ -8,6 +8,7 @@ var arrow := Node3D.new()
 func title(): return "Snack Grab"
 func how(): return "Grab snacks, run them to the glowing window. Shove thieves to spill theirs."
 func build():
+	fizzy = true
 	limit = 40
 	room(Color("6b3f4d"), Color("7c4b5a"), Color("2f6d6a"))
 	slab(Vector3(18, 0.8, 12), Color("f0b45a"))

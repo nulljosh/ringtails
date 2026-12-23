@@ -1,6 +1,7 @@
 extends MiniGame
 # The lobby: nothing to win, plenty to shove.
 func build():
+	fizzy = true
 	limit = INF
 	view = Vector3(0, 8.2, 12.5)
 	look = Vector3(0, 1.7, 0)

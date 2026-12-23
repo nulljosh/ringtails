@@ -15,7 +15,7 @@ func build():
 	slab(Vector3(NX * SIZE + 0.5, 0.8, NZ * SIZE + 0.5), Color("d9cfe6"))
 	for i in NX * NZ:
 		owner_of.append(-1)
-		cells.append(Kit.box(self, centre(i) + Vector3(0, 0.0, 0), Vector3(SIZE - 0.05, 0.05, SIZE - 0.05), Kit.mat(Color("f6f1fb"))))
+		cells.append(Kit.box(self, centre(i) + Vector3(0, 0.0, 0), Vector3(SIZE - 0.05, 0.05, SIZE - 0.05), Kit.mat(Color("dcd3e8"))))
 	add_child(can)
 	Kit.tube(can, Vector3(0, 0.5, 0), 0.42, 0.42, 0.8, Kit.mat(Color("e9eef2"), 0, true))
 	Kit.tube(can, Vector3(0, 0.92, 0), 0.36, 0.36, 0.06, Kit.mat(Color("ff4fa0"), 0.6))

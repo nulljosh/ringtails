@@ -8,7 +8,8 @@ func title(): return "Lights On"
 func how(): return "Tiptoe to the fridge. When the light comes on, don't move a whisker."
 func build():
 	limit = 45
-	view = Vector3(0, 12, 13)
+	view = Vector3(0, 13.5, 14)
+	look = Vector3(1.6, 0.4, 0.4)
 	room(Color("3c5a4c"), Color("476a5a"), Color("5b4a86"))
 	slab(Vector3(23, 0.8, 11), Color("4f8fa8"))
 	for i in 8: Kit.box(self, Vector3(-0.5, 0.01, -4.55 + i * 1.3), Vector3(19, 0.03, 1.15), Kit.mat(Raccoon.TINTS[i].lerp(Color("4f8fa8"), 0.55)))

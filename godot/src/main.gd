@@ -332,7 +332,7 @@ func aim(dt: float) -> void:
 	var near := Vector3.ZERO
 	var live: Array = winners if stage == "end" else by_seat.filter(func(r): return not r.out)
 	for r in live: near += Vector3(r.position.x, 0, r.position.z) / live.size()
-	var to: Vector3 = game.look + near * (0.75 if stage == "end" else 0.22)
+	var to: Vector3 = near + Vector3(0, 1.6, 0) if stage == "end" else game.look + near * 0.22
 	gaze = gaze.lerp(to, minf(1, dt * (5 if stage == "end" else 2)))
 	var seat: Vector3 = game.view * (0.62 if stage == "end" else 1.0)
 	if stage in ["card", "count"]: seat = seat.rotated(Vector3.UP, (1 - minf(1, (s if stage == "card" else 9.0) / 3.4)) * 0.5)

@@ -12,9 +12,9 @@ func build():
 	top = Node3D.new()
 	add_child(top)
 	Kit.tube(top, Vector3(0, -0.2, 0), r0, r0, 0.4, Kit.mat(Color("ff7a5c")), 48)
-	Kit.tube(top, Vector3(0, 0.005, 0), r0 * 0.86, r0 * 0.86, 0.02, Kit.mat(Color("ffe9c9")), 48)
+	Kit.tube(top, Vector3(0, 0.005, 0), r0 * 0.86, r0 * 0.86, 0.02, Kit.mat(Color("ecc99a")), 48)
 	Kit.tube(top, Vector3(0, 0.02, 0), r0 * 0.45, r0 * 0.45, 0.02, Kit.mat(Color("ff7a5c")), 48)
-	Kit.tube(top, Vector3(0, 0.035, 0), r0 * 0.33, r0 * 0.33, 0.02, Kit.mat(Color("ffe9c9")), 48)
+	Kit.tube(top, Vector3(0, 0.035, 0), r0 * 0.33, r0 * 0.33, 0.02, Kit.mat(Color("ecc99a")), 48)
 	Kit.tube(self, Vector3(0, -2.9, 0), 1.6, 0.9, 5, Kit.mat(Color("8a4a35")))
 func floor_at(p): return 0.0 if Vector2(p.x, p.z).length() < radius() else -100.0
 func tick(_dt):

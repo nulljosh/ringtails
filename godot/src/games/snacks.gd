@@ -12,7 +12,7 @@ func build():
 	room(Color("6b3f4d"), Color("7c4b5a"), Color("2f6d6a"))
 	slab(Vector3(18, 0.8, 12), Color("f0b45a"))
 	Kit.box(self, Vector3(0, 0.01, 0), Vector3(12, 0.03, 7), Kit.mat(Color("d8564e")))
-	Kit.box(self, Vector3(0, 0.03, 0), Vector3(11, 0.03, 6), Kit.mat(Color("f7dfb8")))
+	Kit.box(self, Vector3(0, 0.03, 0), Vector3(11, 0.03, 6), Kit.mat(Color("e2b98a")))
 	add_child(exit)
 	Kit.tube(exit, Vector3(0, 0.05, 0), 1.7, 1.7, 0.06, Kit.mat(Color("2fd466"), 0.15), 32)
 	Kit.tube(exit, Vector3(0, 0.07, 0), 1.35, 1.35, 0.06, Kit.mat(Color("bdf5c8")), 32)

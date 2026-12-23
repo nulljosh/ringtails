@@ -9,8 +9,8 @@ func build():
 	kick = 7.0
 	room(Color("5a3a66"), Color("6a4678"), Color("2f7d8c"))
 	Kit.tube(self, Vector3(0, -0.3, 0), R - 0.5, R, 0.6, Kit.mat(Color("58c4dd")), 48)
-	Kit.tube(self, Vector3(0, 0.01, 0), R - 0.5, R - 0.5, 0.03, Kit.mat(Color("d9f5fb")), 48)
-	Kit.tube(self, Vector3(0, 0.03, 0), 3.2, 3.2, 0.03, Kit.mat(Color("a8e4f2")), 48)
+	Kit.tube(self, Vector3(0, 0.01, 0), R - 0.5, R - 0.5, 0.03, Kit.mat(Color("a9d8e6")), 48)
+	Kit.tube(self, Vector3(0, 0.03, 0), 3.2, 3.2, 0.03, Kit.mat(Color("8cc8da")), 48)
 	Kit.tube(self, Vector3(0, 0.6, 0), 0.9, 0.6, 1.3, Kit.mat(Color("ffcc33"), 0, true))
 	mop(1.0)
 func mop(way: float):

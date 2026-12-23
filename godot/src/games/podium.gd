@@ -6,7 +6,7 @@ func build():
 	view = Vector3(0, 5.5, 13)
 	look = Vector3(0, 2.4, 0)
 	room(Color("6a3f8a"), Color("7a4c9c"), Color("d9568a"), -0.4)
-	Kit.box(self, Vector3(0, -0.2, 0), Vector3(20, 0.4, 9), Kit.mat(Color("ffd9f0")))
+	Kit.box(self, Vector3(0, -0.2, 0), Vector3(20, 0.4, 9), Kit.mat(Color("c987b8")))
 	for i in 3:
 		var s := step_of(i)
 		Kit.box(self, Vector3(s.x, s.y / 2, s.z), Vector3(2.7, s.y, 2.7), Kit.mat([Color("ffcf33"), Color("cfd8e6"), Color("e0935a")][i], 0.15, true))

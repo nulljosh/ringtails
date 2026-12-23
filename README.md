@@ -1,6 +1,6 @@
 # Ringtails
 
-A party game for 2 to 8 raccoons in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium.
+A party game for 2 to 8 small animals in somebody else's house: a raccoon, a skunk, a fox, a duck, a possum, a hedgehog, a frog and a rabbit. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium.
 
 Bots fill the empty seats, so it works with one of you or eight.
 

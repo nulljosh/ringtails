@@ -1,5 +1,6 @@
 class_name Raccoon extends Node3D
-# One raccoon: how it moves, and how it wobbles.
+# One player: how it moves, and how it wobbles. critter.gd decides which animal it is.
+const Critter := preload("res://src/critter.gd")
 const NAMES := ["Biscuit", "Pickles", "Waffles", "Crumb", "Nacho", "Toffee", "Gherkin", "Mochi"]
 const TINTS := [Color("ff5a4d"), Color("3d9bff"), Color("ffc52e"), Color("4fd16b"), Color("c56bff"), Color("ff8f2e"), Color("2ed6c8"), Color("ff86c0")]
 const SPEED := 6.8
@@ -62,35 +63,12 @@ func _init(s: int) -> void:
 	clock = s * 0.7
 	skill = randf_range(0.65, 1.0)
 	add_child(rig)
-	var fur := Kit.mat(Color("8d8795"), 0, true)
-	var dark := Kit.mat(Color("2c2533"))
-	var pale := Kit.mat(Color("f2e9df"))
 	var shirt := Kit.mat(tint, 0, true)
 	Kit.ball(rig, Vector3(0, 0.62, 0), Vector3(0.42, 0.44, 0.38), shirt)
 	Kit.ball(rig, Vector3(0, 0.58, 0.16), Vector3(0.27, 0.3, 0.27), Kit.mat(tint.lightened(0.45)))
 	head.position = Vector3(0, 1.2, 0.04)
 	rig.add_child(head)
-	Kit.ball(head, Vector3.ZERO, Vector3(0.48, 0.4, 0.4), fur)
-	Kit.ball(head, Vector3(0, -0.12, 0.3), Vector3(0.2, 0.15, 0.2), pale)
-	Kit.ball(head, Vector3(0, -0.06, 0.5), Vector3(0.075, 0.06, 0.06), dark)
-	for m in [-1.0, 1.0]:
-		var patch := Kit.ball(head, Vector3(0.2 * m, 0.03, 0.27), Vector3(0.2, 0.13, 0.13), dark)
-		patch.rotation.z = -0.35 * m
-		Kit.ball(head, Vector3(0.17 * m, 0.05, 0.37), Vector3(0.085, 0.095, 0.06), Kit.mat(Color.WHITE, 0.25))
-		Kit.ball(head, Vector3(0.155 * m, 0.045, 0.42), Vector3(0.045, 0.055, 0.03), dark)
-		Kit.ball(head, Vector3(0.33 * m, 0.33, -0.02), Vector3(0.15, 0.17, 0.08), fur)
-		Kit.ball(head, Vector3(0.33 * m, 0.33, 0.04), Vector3(0.09, 0.11, 0.06), pale)
-		legs.append(_limb(Vector3(0.18 * m, 0.34, 0), Vector3(0.14, 0.24, 0.15), dark, 0.18))
-		arms.append(_limb(Vector3(0.38 * m, 0.8, 0.02), Vector3(0.12, 0.24, 0.12), dark, 0.18))
-	var at: Node3D = rig
-	for i in 5:
-		var seg := Node3D.new()
-		seg.position = Vector3(0, 0.4, -0.3) if i == 0 else Vector3(0, 0.06, -0.2)
-		at.add_child(seg)
-		var fat := 0.17 + 0.05 * sin(i * 0.8)
-		Kit.ball(seg, Vector3(0, 0, -0.08), Vector3(fat, fat, 0.16), fur if i % 2 == 0 else dark)
-		tail.append(seg)
-		at = seg
+	Critter.build(self)
 	_hat()
 	for at_ in [Vector3(0.24, 0.82, 0.3), Vector3(-0.28, 0.5, 0.28), Vector3(0.1, 0.42, 0.42), Vector3(-0.36, 0.86, 0.12), Vector3(0.3, 1.34, 0.32)]:
 		var b := Kit.ball(rig, at_, Vector3(0.13, 0.1, 0.07), Kit.mat(Color("c81e4a")))

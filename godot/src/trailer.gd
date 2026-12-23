@@ -3,7 +3,7 @@ extends RefCounted
 const BAR := 4 * 60.0 / 164.0 # one bar of music_game
 # Each shot plays its game unseen until the good bit is about to happen, then films it.
 var shots := [
-	{game = "lounge", bars = 2, skip = 1.0, from = Vector3(-5, 2.6, 8), to = Vector3(3.5, 2.2, 6.6), look = Vector3(0, 1.1, 0.8), say = "Eight raccoons broke in."},
+	{game = "lounge", bars = 2, skip = 1.0, from = Vector3(-5, 2.6, 8), to = Vector3(3.5, 2.2, 6.6), look = Vector3(0, 1.1, 0.8), say = "Eight animals broke in."},
 	{game = "rumble", bars = 2, skip = 6.0, when = "hit", from = Vector3(4, 7.5, 10), to = Vector3(-2, 6, 9), look = Vector3(0, 0.2, 0), say = "Shove your friends."},
 	{game = "crumble", bars = 1, skip = 7.0, from = Vector3(-7, 8, 8), to = Vector3(-4, 7, 9), look = Vector3(0, -0.5, 0), say = "Don't fall."},
 	{game = "spin", bars = 1, skip = 17.0, from = Vector3(6, 3.4, 8.5), to = Vector3(3, 3, 9), look = Vector3(0, 0.6, 0), say = "Jump the mop."},
@@ -16,7 +16,7 @@ var shots := [
 	{game = "doughnut", bars = 1, skip = 4.0, when = "held", from = Vector3(4, 4.5, 7), to = Vector3(1, 3.6, 6), look = Vector3(0, 1, 0), chase = "doughnut", say = "Guard the doughnut."},
 	{game = "snacks", bars = 1, skip = 4.0, twist = "Big Heads", from = Vector3(2, 3.4, 7), to = Vector3(0, 3, 6), look = Vector3(0, 1, 0), chase = "leader", say = "Big heads."},
 	{game = "crumble", bars = 1, skip = 6.0, twist = "Moon Gravity", from = Vector3(-6, 4, 9), to = Vector3(-3, 3.6, 9), look = Vector3(0, 1, 0), say = "Moon gravity."},
-	{game = "podium", bars = 2, skip = 0.6, from = Vector3(-3, 3.4, 9), to = Vector3(1.5, 4, 8), look = Vector3(0, 2.6, -0.6), high = true, say = "One raccoon wins."},
+	{game = "podium", bars = 2, skip = 0.6, from = Vector3(-3, 3.4, 9), to = Vector3(1.5, 4, 8), look = Vector3(0, 2.6, -0.6), high = true, say = "One of you wins."},
 	{game = "lounge", bars = 3, skip = 3.0, from = Vector3(0, 6, 13), to = Vector3(0, 5.4, 11.5), look = Vector3(0, 2.6, 0), last = true}]
 var n := -1
 var t := 0.0

@@ -45,16 +45,7 @@ func panel(r: Rect2, c: Color, round := 16.0, edge := 0.0) -> void:
 	s.set_border_width_all(int(edge))
 	s.border_color = INK
 	draw_style_box(s, r)
-func face(x: float, y: float, k: float, r, sad := false) -> void: # a little raccoon head
-	for m in [-1, 1]: draw_circle(Vector2(x + 15 * m * k, y - 14 * k), 8 * k, INK)
-	draw_circle(Vector2(x, y), 22 * k, INK)
-	draw_circle(Vector2(x, y), 19.5 * k, r.tint)
-	for m in [-1, 1]:
-		draw_circle(Vector2(x + 8 * m * k, y - 1 * k), 7.5 * k, INK)
-		if sad:
-			for q in [-1, 1]: draw_line(Vector2(x + (8 * m - 3) * k, y - (1 + 3 * q) * k), Vector2(x + (8 * m + 3) * k, y - (1 - 3 * q) * k), CREAM, 2 * k)
-		else: draw_circle(Vector2(x + 8 * m * k, y - 1 * k), 3.4 * k, CREAM)
-	draw_circle(Vector2(x, y + 9 * k), 4 * k, INK)
+func face(x: float, y: float, k: float, r, sad := false) -> void: Raccoon.Critter.badge(self, x, y, k, r, sad, INK, CREAM)
 func pop(t: float) -> float: # overshoot, then settle
 	var u := clampf(t * 4, 0, 1)
 	return 1 + 2.7 * pow(u - 1, 3) + 1.7 * pow(u - 1, 2)
@@ -67,7 +58,7 @@ func _draw() -> void:
 		"lounge":
 			var k := 1 + sin(clock * 2.4) * 0.02
 			words("RINGTAILS", w / 2, 100, 128 * k, GOLD)
-			words("A party for raccoons. In somebody else's house.", w / 2, 184, 27, CREAM)
+			words("A party for small animals. In somebody else's house.", w / 2, 184, 27, CREAM)
 			seats(w, h)
 			var on := 0.75 + 0.25 * sin(clock * 5)
 			panel(Rect2(w / 2 - 205, 222, 410, 60), Color(GOLD, 1), 30, 4)

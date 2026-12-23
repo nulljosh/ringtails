@@ -71,6 +71,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null
       - name: Film
         run: |
+          sed -i 's/^window\/size\/viewport_height=720/&\nwindow\/size\/window_width_override=1920\nwindow\/size\/window_height_override=1080/' godot/project.godot
           timeout 1500 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1920x1080 --fixed-fps 30 --write-movie "$PWD/t.avi" -- --trailer > trailer.log 2>&1 || true
           grep -E 'shot|ERROR' trailer.log | sort | uniq -c | sort -k3 -n | head -40
           ffmpeg -loglevel error -y -i t.avi -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -af loudnorm=I=-14:TP=-1.5 -ar 48000 -c:a aac -b:a 192k -movflags +faststart ringtails-trailer.mp4

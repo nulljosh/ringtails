@@ -8,14 +8,15 @@ var shots := [
 	{game = "crumble", bars = 1, skip = 7.0, from = Vector3(-7, 8, 8), to = Vector3(-4, 7, 9), look = Vector3(0, -0.5, 0), say = "Don't fall."},
 	{game = "spin", bars = 1, skip = 17.0, from = Vector3(6, 3.4, 8.5), to = Vector3(3, 3, 9), look = Vector3(0, 0.6, 0), say = "Jump the mop."},
 	{game = "snacks", bars = 2, skip = 5.5, from = Vector3(-4, 7, 11), to = Vector3(2, 6, 9.5), look = Vector3(0, 0.6, -0.8), say = "Steal the snacks."},
-	{game = "lights", bars = 2, skip = 2.0, when = "stir", from = Vector3(-1, 6.5, 9.5), to = Vector3(1.5, 5.4, 9), look = Vector3(1, 0.8, 0), say = "Freeze when they wake up."},
+	{game = "lights", bars = 2, skip = 2.0, when = "stir", from = Vector3(0.5, 5.6, 10.5), to = Vector3(1, 4.4, 9.5), look = Vector3(4.6, 0.9, 0.2), say = "Freeze when they wake up."},
 	{game = "alarm", bars = 2, skip = 2.0, when = "blow", from = Vector3(3, 5.5, 9), to = Vector3(-1, 4.2, 7), look = Vector3(0, 1, 0), chase = "clock", say = "Get rid of the clock."},
 	{game = "rumble", bars = 2, skip = 3.0, when = "soda", from = Vector3(-3, 4.5, 8), to = Vector3(1, 4, 7), look = Vector3(0, 0.6, 0), chase = "can", say = "Never shake the soda."},
+	{game = "rumble", bars = 2, skip = 9.0, when = "pie", from = Vector3(3, 5.5, 9.5), to = Vector3(0, 4.6, 8.4), look = Vector3(0, 0.5, 0), say = "Knocked out? Throw pies."},
 	{game = "paint", bars = 1, skip = 14.0, from = Vector3(0, 14, 6), to = Vector3(1, 12.5, 5), look = Vector3(0, 0, 0), say = "Paint the floor."},
 	{game = "doughnut", bars = 1, skip = 4.0, when = "held", from = Vector3(4, 4.5, 7), to = Vector3(1, 3.6, 6), look = Vector3(0, 1, 0), chase = "doughnut", say = "Guard the doughnut."},
 	{game = "snacks", bars = 1, skip = 4.0, twist = "Big Heads", from = Vector3(2, 3.4, 7), to = Vector3(0, 3, 6), look = Vector3(0, 1, 0), chase = "leader", say = "Big heads."},
 	{game = "crumble", bars = 1, skip = 6.0, twist = "Moon Gravity", from = Vector3(-6, 4, 9), to = Vector3(-3, 3.6, 9), look = Vector3(0, 1, 0), say = "Moon gravity."},
-	{game = "podium", bars = 2, skip = 0.6, from = Vector3(-3, 3.4, 9), to = Vector3(1.5, 4, 8), look = Vector3(0, 2.6, -0.6), say = "One raccoon wins."},
+	{game = "podium", bars = 2, skip = 0.6, from = Vector3(-3, 3.4, 9), to = Vector3(1.5, 4, 8), look = Vector3(0, 2.6, -0.6), high = true, say = "One raccoon wins."},
 	{game = "lounge", bars = 3, skip = 3.0, from = Vector3(0, 6, 13), to = Vector3(0, 5.4, 11.5), look = Vector3(0, 2.6, 0), last = true}]
 var n := -1
 var t := 0.0
@@ -41,7 +42,7 @@ class Card extends Control: # the only words on screen
 			if film.t > BAR: line("github.com/nulljosh/ringtails", size.y * 0.92, size.y * 0.045, Hud.CREAM)
 			var gone: float = 1 - clampf(film.left * 1.6, 0, 1)
 			if gone > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(Hud.INK, gone))
-		else: line(x.say, size.y * 0.9, size.y * 0.1 * k, Hud.CREAM)
+		else: line(x.say, size.y * (0.16 if x.has("high") else 0.92), size.y * 0.1 * k, Hud.CREAM)
 func begin(m) -> void:
 	seed(21)
 	m.set_crowd(8)
@@ -79,9 +80,10 @@ func ready(m, what: String) -> bool: # is it about to get good?
 	var g = m.game
 	match what:
 		"hit": return g.alive().any(func(r): return r.lunge > 0 and g.nearest(r, g.alive()).position.distance_to(r.position) < 1.6)
-		"stir": return g.state == 1 and g.players.any(func(r): return r.position.x > -3)
+		"stir": return g.state == 1 and g.players.any(func(r): return r.position.x > 0)
 		"blow": return g.clocks.any(func(c): return c.fuse < 1.1)
 		"soda": return g.cans.any(func(c): return c.fuse > 0.9)
+		"pie": return g.pies.any(func(p): return p.t > 0.35 and g.alive().any(func(r): return r.position.distance_to(p.to) < 1.2))
 		"held": return g.who != null
 	return true
 func tick(m, dt: float) -> void:

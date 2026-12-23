@@ -13,6 +13,8 @@ var clean := false # no jam here
 var fizzy := false # soda cans drop in
 var cans: Array = [] # each: node, v, fuse, by
 var next_can := 5.0
+var sore := {} # knocked out, by seat: where they aim, how long until the next pie
+var pies: Array = [] # in the air: node, mark, from, to, t, by
 
 func title() -> String: return ""
 func how() -> String: return ""
@@ -38,11 +40,17 @@ func lose(r) -> void:
 	main.sound.play("out", randf_range(0.9, 1.1))
 	main.shake(0.35)
 	main.hud.say("%s is out!" % r.title, r.tint)
+	if not r.bot and knockout and alive().size() > 1: main.hud.say("Run to aim, shove to throw pies", r.tint)
 	main.fx.burst(r.position + Vector3(0, 0.8, 0), r.tint, 26)
 
 func finish() -> void:
 	if over: return
 	over = true
+	for p in pies:
+		p.node.queue_free()
+		p.mark.queue_free()
+	pies.clear()
+	for h in sore.values(): h.ring.visible = false
 	for r in players:
 		if not r.out and knockout: r.score = t + 1
 
@@ -82,11 +90,70 @@ func physics(dt: float) -> void:
 				a.position = keep_in(a.position - push, a)
 				o.position = keep_in(o.position + push, o)
 	fizz(dt)
-	if knockout:
+	if knockout and not over:
+		grudge(dt)
 		for r in live:
 			if r.position.y < -3: lose(r)
 		if alive().size() <= 1: finish()
 	if t >= limit: finish()
+
+# Out of the game, not out of the party: knocked out raccoons throw pies.
+func grudge(dt: float) -> void:
+	var gone := players.filter(func(r): return r.out)
+	for r in gone:
+		if not sore.has(r.seat):
+			sore[r.seat] = {at = Vector3.ZERO, wait = 1.5, ring = Kit.ring(self, Vector3.ZERO, 0.75, 1.0, Kit.mat(r.tint, 0.6))}
+			sore[r.seat].ring.visible = not r.bot
+			r.want_shove = false
+			if r.bot: sore[r.seat].wait = randf_range(2, 4) * gone.size()
+		var h: Dictionary = sore[r.seat]
+		h.wait -= dt
+		if r.bot:
+			if h.wait <= 0 and alive().size() > 1:
+				h.wait = randf_range(2, 4) * gone.size() # they take turns, more or less
+				h.at = alive().pick_random().position + Vector3(randf_range(-1.3, 1.3), 0, randf_range(-1.3, 1.3))
+				pie(r, h.at)
+			continue
+		main.steer(r)
+		h.at += Vector3(r.move.x, 0, r.move.y) * 9 * dt
+		h.at = Vector3(clampf(h.at.x, -8, 8), 0, clampf(h.at.z, -5.5, 5.5))
+		h.ring.position = h.at + Vector3(0, 0.12, 0)
+		h.ring.scale = Vector3.ONE * (0.5 if h.wait > 0 else 1.0 + sin(t * 8) * 0.06)
+		if r.want_shove and h.wait <= 0:
+			h.wait = 2.5
+			pie(r, h.at)
+		r.want_shove = false
+	for p in pies.duplicate():
+		p.t += dt / 0.8
+		p.node.position = p.from.lerp(p.to, p.t) + Vector3(0, sin(minf(1, p.t) * PI) * 3.5, 0)
+		p.node.rotation.x += dt * 9
+		p.mark.scale = Vector3.ONE * (0.4 + 0.6 * p.t)
+		if p.t < 1: continue
+		pies.erase(p)
+		p.node.queue_free()
+		p.mark.queue_free()
+		main.sound.play("splat", 1.15)
+		main.fx.burst(p.to + Vector3(0, 0.4, 0), Color("fff6e0"), 22)
+		if floor_at(p.to) > -50: main.fx.splat(Vector3(p.to.x, floor_at(p.to), p.to.z), p.by.tint, 1.5)
+		for r in alive():
+			var d: Vector3 = r.position - p.to
+			if absf(d.y) > 1.6 or r.safe > 0: continue
+			d.y = 0
+			if d.length() < 1.3:
+				r.knock((d.normalized() if d.length() > 0.05 else r.forward) * kick * 0.6 + Vector3(0, 5, 0), 0.5)
+				r.mess(p.by.tint)
+				main.sound.play("oof", 0.8 + r.seat * 0.06)
+				main.shake(0.2)
+func pie(by, to: Vector3) -> void:
+	var n := Node3D.new()
+	add_child(n)
+	Kit.tube(n, Vector3.ZERO, 0.36, 0.5, 0.2, Kit.mat(Color("d9934e"), 0, true))
+	Kit.ball(n, Vector3(0, 0.12, 0), Vector3(0.44, 0.24, 0.44), Kit.mat(Color("fff6e0")))
+	Kit.ball(n, Vector3(0, 0.36, 0), Vector3.ONE * 0.11, Kit.mat(by.tint, 0.4))
+	var spot := Vector3(to.x, 0.1, to.z)
+	pies.append({node = n, mark = Kit.ring(self, spot, 0.95, 1.2, Kit.mat(by.tint, 0.5)), from = Vector3(to.x * 1.3, 2.0, 11), to = Vector3(to.x, 0, to.z), t = 0.0, by = by})
+	n.position = pies[-1].from
+	main.sound.play("whoosh", 1.2)
 
 # Soda cans: shove one, it fizzes, it goes off.
 func soda(at: Vector3) -> Dictionary:

@@ -17,6 +17,8 @@ Bots fill the empty seats, so it works with one of you or eight.
 
 Everybody is covered in jam. Every shove leaves a splat, and sticky feet leave prints. Soda cans drop in too: shove one and it fizzes, spins off and blows up on whoever it finds.
 
+Knocked out? You're not done. Run to aim, shove to throw a pie at whoever is left.
+
 Some rounds come with a twist, like moon gravity or very big heads. The last round pays double.
 
 ## Controls

@@ -27,14 +27,17 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 func words(s: String, x: float, y: float, px: float, c: Color, align := 0.5, edge := -1.0) -> void:
-	var n := int(maxf(1, px))
-	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x
-	var at := Vector2(x - w * align, y + px * 0.35)
-	var line := int(px * 0.22 if edge < 0 else edge)
+	# Letters are made at a few set sizes and scaled from there: a new size every frame is slow and eats memory.
+	var n := ceili(pow(1.25, ceilf(log(maxf(4, px)) / log(1.25))))
+	var k := maxf(0.01, px / n)
+	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x * k
+	var line := int(n * 0.22 if edge < 0 else edge / k)
+	draw_set_transform(Vector2(x - w * align, y + px * 0.35), 0, Vector2(k, k))
 	if line > 0:
-		draw_string_outline(font, at + Vector2(0, px * 0.07), s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, line, Color(INK, c.a))
-		draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, line, Color(INK, c.a))
-	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, c)
+		draw_string_outline(font, Vector2(0, n * 0.07), s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, line, Color(INK, c.a))
+		draw_string_outline(font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, line, Color(INK, c.a))
+	draw_string(font, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, n, c)
+	draw_set_transform(Vector2.ZERO)
 func panel(r: Rect2, c: Color, round := 16.0, edge := 0.0) -> void:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c

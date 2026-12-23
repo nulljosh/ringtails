@@ -2,7 +2,7 @@ extends MiniGame
 const NX := 17
 const NZ := 11
 const SIZE := 0.98
-var cells := []
+var cells := MultiMesh.new() # one object, not 187
 var owner_of := []
 var can := Node3D.new()
 var next := 4.0
@@ -14,9 +14,24 @@ func build():
 	limit = 35
 	room(Color("35507a"), Color("3f5d8c"), Color("a8543f"))
 	slab(Vector3(NX * SIZE + 0.5, 0.8, NZ * SIZE + 0.5), Color("d9cfe6"))
+	var tile := BoxMesh.new()
+	tile.size = Vector3(SIZE - 0.05, 0.05, SIZE - 0.05)
+	var wet := StandardMaterial3D.new()
+	wet.vertex_color_use_as_albedo = true
+	wet.vertex_color_is_srgb = true
+	wet.roughness = 0.85
+	tile.material = wet
+	cells.transform_format = MultiMesh.TRANSFORM_3D
+	cells.use_colors = true
+	cells.mesh = tile
+	cells.instance_count = NX * NZ
 	for i in NX * NZ:
 		owner_of.append(-1)
-		cells.append(Kit.box(self, centre(i) + Vector3(0, 0.0, 0), Vector3(SIZE - 0.05, 0.05, SIZE - 0.05), Kit.mat(Color("dcd3e8"))))
+		cells.set_instance_transform(i, Transform3D(Basis(), centre(i)))
+		cells.set_instance_color(i, Color("dcd3e8"))
+	var tiles := MultiMeshInstance3D.new()
+	tiles.multimesh = cells
+	add_child(tiles)
 	add_child(can)
 	Kit.tube(can, Vector3(0, 0.5, 0), 0.42, 0.42, 0.8, Kit.mat(Color("e9eef2"), 0, true))
 	Kit.tube(can, Vector3(0, 0.92, 0), 0.36, 0.36, 0.06, Kit.mat(Color("ff4fa0"), 0.6))
@@ -32,9 +47,9 @@ func daub(i: int, r):
 		if o.seat == owner_of[i]: o.score -= 1
 	owner_of[i] = r.seat
 	r.score += 1
-	cells[i].material_override = Kit.mat(r.tint)
+	cells.set_instance_color(i, r.tint)
 func splat(r, at: Vector3, wide: float):
-	for i in cells.size():
+	for i in owner_of.size():
 		if centre(i).distance_to(Vector3(at.x, 0, at.z)) < wide: daub(i, r)
 func tick(dt):
 	for r in players:
@@ -59,7 +74,7 @@ func tick(dt):
 				main.hud.say("%s: SPLAT!" % r.title, r.tint)
 				break
 func on_hit(by, to): splat(by, to.position, 1.5)
-func label(r): return "%d%%" % roundi(r.score * 100.0 / cells.size())
+func label(r): return "%d%%" % roundi(r.score * 100.0 / owner_of.size())
 func think(r, dt):
 	var b: Dictionary = r.brain
 	b.wait = b.get("wait", 0.0) - dt
@@ -69,7 +84,7 @@ func think(r, dt):
 	if b.wait <= 0 or not b.has("to") or r.position.distance_to(centre(b.to)) < 0.6:
 		b.wait = 1.2
 		var best := INF
-		for i in cells.size():
+		for i in owner_of.size():
 			if owner_of[i] == r.seat: continue
 			var d: float = centre(i).distance_to(r.position) + randf() * 2.5 - (0.8 if owner_of[i] >= 0 else 0.0)
 			if d > 1 and d < best:

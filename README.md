@@ -15,6 +15,8 @@ Bots fill the empty seats, so it works with one of you or eight.
 - **Paint the Floor:** cover the most floor in your colour
 - **Golden Doughnut:** hang on to it for ten seconds
 
+Everybody is covered in jam. Every shove leaves a splat, and sticky feet leave prints. Soda cans drop in too: shove one and it fizzes, spins off and blows up on whoever it finds.
+
 Some rounds come with a twist, like moon gravity or very big heads. The last round pays double.
 
 ## Controls
@@ -32,7 +34,7 @@ Press any of your keys to join, then Enter to start. `-` and `+` change the numb
 
 It's early and there is no release yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. It uses Godot's simplest renderer, so older computers are fine. It builds for Mac, Windows, Linux and the web, and is tested on macOS 13 so far.
 
-Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots.
+Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. All the sound comes from `godot/tools/audio.py`.
 
 Every push is tested, filmed and built for each platform on GitHub, under Actions.
 

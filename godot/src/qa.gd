@@ -32,9 +32,27 @@ func run(main, args) -> void:
 	if args.size() > i + 1 and args[i] == "party":
 		party(int(args[i + 1]))
 		balance(int(args[i + 1]), m.GAMES)
+	elif args.size() > i and args[i] == "speed": speed()
 	elif args.size() > i + 2 and args[i] == "balance": balance(int(args[i + 1]), args[i + 2].split(","))
 	else: rules()
 	finish()
+func speed() -> void: # how long one frame of thinking takes, and how much there is to draw
+	m.set_crowd(8)
+	for g in m.GAMES:
+		play(g)
+		var all := 0
+		var worst := 0
+		var n := 0
+		while n < 1200 and m.stage == "play":
+			var was := Time.get_ticks_usec()
+			m.tick(1 / 60.0)
+			var took := Time.get_ticks_usec() - was
+			all += took
+			worst = maxi(worst, took)
+			n += 1
+		var parts: int = m.find_children("*", "GeometryInstance3D", true, false).filter(func(x): return x.is_visible_in_tree()).size()
+		print("%-9s %.2f ms a frame, worst %.1f, %d things to draw" % [g, all / 1000.0 / n, worst / 1000.0, parts])
+		ok(all / 1000.0 / n < 6, "%s thinks fast enough" % g)
 func rules() -> void:
 	key(KEY_W, true)
 	key(KEY_W, false)

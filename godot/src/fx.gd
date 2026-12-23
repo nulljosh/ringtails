@@ -27,6 +27,7 @@ func _init() -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	jam_layer()
+	for edge in [0, 34]: load("res://assets/font.ttf").render_range(0, Vector2i(110, edge), 32, 122) # or the first "Yours!" stutters
 func jam_layer() -> void:
 	var m := CylinderMesh.new()
 	m.top_radius = 0.5
@@ -36,6 +37,7 @@ func jam_layer() -> void:
 	m.rings = 1
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.25
 	m.material = mat
 	floor_mesh.transform_format = MultiMesh.TRANSFORM_3D

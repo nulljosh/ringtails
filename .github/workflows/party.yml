@@ -25,6 +25,8 @@ jobs:
           ! grep -E 'SCRIPT ERROR|SHADER ERROR' qa.log
           grep -q 'QA ALL GOOD' qa.log
   film:
+    needs: trailer # which goes first when machines are short
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

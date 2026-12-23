@@ -35,6 +35,12 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 
 Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
+## Play online
+
+In the Mac, Windows and Linux versions, one person per computer. In the lobby, press `H` to host and read your friends the address on the screen. They press `G`, type it in and press Enter. The host starts the party, and anyone can leave with `Esc`, then Backspace.
+
+This works for computers on the same network. To play over the internet, the host's router has to pass UDP port 24680 to their computer, and friends type the host's public address. Everybody needs the same version of the game. It's new and hasn't been played between real computers yet. Browsers and phones can't join.
+
 ## Run it from the code
 
 It's early, and there are no downloads yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web. So far people have only played it on macOS 13; the browser version is checked in Chrome, Safari's engine and an imitation phone, not on a real phone yet.

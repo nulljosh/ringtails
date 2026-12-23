@@ -93,7 +93,29 @@ func run(main, args) -> void:
 	else:
 		rules()
 		thumbs()
+		online()
 	finish()
+func online() -> void: # two computers given the same presses must play the same party
+	var ends := []
+	for again in 2:
+		run_for(0.5 + again) # a different past each time
+		m.net.on = true
+		m.net.open({start = 99, crowd = 4, order = [1, 2]})
+		for i in 5400:
+			var way: int = 100 if i % 120 < 60 else -100
+			m.net.step(i in [60, 150], PackedInt32Array([0, way, int(i % 90 == 0), way, 0, 2 * int(i % 70 == 0)]))
+			if i == 50 and again == 0: ok(m.by_seat[1].position.x > m.game.spawn(1, 4).x + 0.5, "a friend online can run")
+		if again == 0: ok(m.round_no > 1, "an online party gets past its first game")
+		ends.append(m.net.check())
+		m.net.leave()
+	ok(ends[0] == ends[1], "the same presses give the same party on every computer")
+	m.net.on = true
+	m.net.open({start = 99, crowd = 4, order = [1, 2]})
+	m.net.step(false, PackedInt32Array([0, 0, 0, 0, 0, m.net.GONE]))
+	ok(m.by_seat[1].bot and not m.by_seat[0].bot, "a bot takes over when somebody leaves")
+	m.net.queue = [[false, PackedInt32Array([0, 0, 0, 0, 0, 0]), m.net.check() + 1]]
+	m.net.run(0.0)
+	ok(not m.net.on and m.stage == "lounge", "drifting apart from the host is noticed")
 func speed() -> void: # how long one frame of thinking takes, and how much there is to draw
 	m.set_crowd(8)
 	for g in m.GAMES:

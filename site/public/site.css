@@ -20,7 +20,7 @@ h1 { font: 400 clamp(72px, 15vw, 208px)/.9 Lilita, sans-serif; color: var(--gold
 .small, .pitch .small { font-size: 14px; line-height: 20px; margin-top: 16px; }
 .pitch .small { opacity: .8; }
 .touch { display: none; }
-@media (hover: none) and (pointer: coarse) { .desk, .pitch .play { display: none; } .touch { display: block; } }
+@media (hover: none) and (pointer: coarse) { .desk { display: none; } .touch { display: block; } }
 section { max-width: 1240px; margin: 0 auto; padding: 96px 24px 0; }
 h2 { font: 400 clamp(40px, 6vw, 72px)/1.05 Lilita, sans-serif; text-align: center; text-wrap: balance; }
 .lead { max-width: 640px; margin: 16px auto 0; text-align: center; color: var(--soft); font-size: 21px; line-height: 28px; text-wrap: balance; }

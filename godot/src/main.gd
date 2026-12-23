@@ -2,6 +2,7 @@ extends Node3D
 # Runs the party: lobby, title card, countdown, game, scores, podium.
 const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut"]
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
+const TOUCH := 3 # one player on a phone's screen
 const PADS := 10 # device numbers from here up are gamepads
 const KEYS := [
 	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_F],
@@ -34,6 +35,11 @@ var fade := 0.0
 var crowd := 6
 var humans: Array = [] # devices, in seat order
 var down := {}
+var touchy := false # thumbs, not keys
+var thumb := -1 # the finger running
+var thumb_from := Vector2.ZERO
+var thumb_at := Vector2.ZERO
+var pushed := {} # finger to button
 var trauma := 0.0
 var slow := 1.0
 var held := 0.0 # a hit just landed: everything stops for a blink
@@ -83,6 +89,8 @@ func _ready() -> void:
 	add_child(layer)
 	hud = Hud.new(self)
 	layer.add_child(hud)
+	# An iPad says it's a Mac, but no real Mac has a touchscreen.
+	set_touchy(OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android") or (OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available()))
 	lounge()
 	var args := OS.get_cmdline_user_args()
 	if args.has("--qa"):
@@ -106,7 +114,7 @@ func _process(dt: float) -> void:
 	tick(dt)
 
 # MARK: people
-func device_name(d: int) -> String: return ["WASD", "Arrows", "IJKL"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
+func device_name(d: int) -> String: return ["WASD", "Arrows", "IJKL", "Touch"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
 func crew(seats: int) -> void: # raccoons for the lobby, people first
 	for r in by_seat: r.free()
 	by_seat = []
@@ -149,12 +157,60 @@ func press(d: int, jump: bool, shove: bool) -> void:
 			if jump: r.want_jump = 0.13
 			if shove: r.want_shove = true
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: down.clear() # or a held key sticks
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: # or a held key sticks
+		down.clear()
+		let_go()
+func set_touchy(x: bool) -> void:
+	touchy = x
+	get_viewport().scaling_3d_scale = 0.7 if x else 1.0 # phone screens have far more dots than they need
+	if not x: let_go()
+func let_go() -> void:
+	thumb = -1
+	pushed.clear()
+func upright() -> bool: return touchy and hud.size.y > hud.size.x
+func finger(i: int, at: Vector2) -> void:
+	set_touchy(true)
+	if upright(): return
+	if paused:
+		if hud.CARRY_ON.has_point(at - hud.size / 2): paused = false
+		elif hud.LEAVE.has_point(at - hud.size / 2): lounge()
+		return
+	match stage:
+		"card", "podium":
+			onward()
+			return
+		"scores":
+			if s > 1.8: onward() # not by accident, still mashing
+			return
+		"lounge":
+			var seat: int = hud.seat_at(at)
+			if hud.start_box().grow(24).has_point(at):
+				join(TOUCH)
+				onward()
+				return
+			if seat >= 0:
+				if humans.has(TOUCH): set_crowd(seat + 1)
+				else: join(TOUCH)
+				return
+	if stage != "lounge" and at.x < 120 and at.y < 120:
+		paused = true
+		let_go()
+		return
+	var b: int = hud.button_at(at)
+	if b >= 0:
+		pushed[i] = b
+		press(TOUCH, b == 0, b == 1)
+	elif at.x < hud.size.x * 0.5 and thumb < 0:
+		thumb = i
+		thumb_from = at
+		thumb_at = at
+		if stage == "lounge": join(TOUCH)
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey:
 		if e.echo: return
 		down[e.physical_keycode] = e.pressed
 		if not e.pressed: return
+		if touchy: set_touchy(false)
 		for d in 3:
 			var i: int = KEYS[d].find(e.physical_keycode)
 			if i >= 0: press(d, i == 4, i == 5)
@@ -166,6 +222,16 @@ func _input(e: InputEvent) -> void:
 			KEY_EQUAL: if stage == "lounge": set_crowd(crowd + 1)
 			KEY_0: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif e is InputEventScreenTouch:
+		if e.pressed: finger(e.index, e.position)
+		else:
+			pushed.erase(e.index)
+			if e.index == thumb: thumb = -1
+	elif e is InputEventScreenDrag:
+		if e.index == thumb:
+			thumb_at = e.position
+			var far := thumb_at - thumb_from
+			if far.length() > Hud.REACH: thumb_from = thumb_at - far.normalized() * Hud.REACH # the stick follows a wandering thumb
 	elif e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_START: onward()
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
@@ -180,7 +246,10 @@ func onward() -> void:
 func steer(r) -> void:
 	if r.device < 0: return
 	var v := Vector2.ZERO
-	if r.device < PADS:
+	if r.device == TOUCH:
+		if thumb >= 0: v = (thumb_at - thumb_from) / (Hud.REACH * 0.7)
+		if v.length() < 0.2: v = Vector2.ZERO
+	elif r.device < PADS:
 		var k: Array = KEYS[r.device]
 		v = Vector2(int(down.get(k[3], false)) - int(down.get(k[2], false)), int(down.get(k[1], false)) - int(down.get(k[0], false)))
 	else:
@@ -303,7 +372,7 @@ func mood(k: float) -> void: glow = k
 # MARK: time
 func tick(dt: float) -> void:
 	hud.tick(dt)
-	if paused: return
+	if paused or upright(): return
 	real += dt
 	s += dt
 	fade = maxf(0, fade - dt * 3)

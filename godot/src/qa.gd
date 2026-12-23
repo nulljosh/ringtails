@@ -17,6 +17,62 @@ func pad(b: int) -> void:
 	e.button_index = b
 	e.pressed = true
 	m._input(e)
+func poke(i: int, at: Vector2, on := true) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = at
+	e.pressed = on
+	m._input(e)
+func drag(i: int, at: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = at
+	m._input(e)
+func thumbs() -> void: # a phone, held sideways, then upright
+	m.humans = []
+	m.lounge()
+	m.hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	m.hud.size = Vector2(1558, 720)
+	poke(0, m.hud.start_box().get_center())
+	poke(0, Vector2.ZERO, false)
+	ok(m.touchy and m.humans == [m.TOUCH] and m.stage == "card", "one tap joins and starts")
+	run_for(0.6)
+	poke(0, Vector2(700, 300))
+	poke(0, Vector2(700, 300), false)
+	ok(m.stage == "count", "a tap skips the title card")
+	m.set_crowd(2)
+	play("rumble")
+	still()
+	var r = m.by_seat[0]
+	r.fresh(Vector3(-2, 0, 0))
+	m.by_seat[1].fresh(Vector3(0, 0, 4))
+	poke(3, Vector2(200, 500))
+	drag(3, Vector2(300, 500))
+	run_for(0.3)
+	ok(r.position.x > -1.6 and absf(r.position.z) < 0.2, "the thumb stick runs right")
+	poke(4, m.hud.spots()[0][0])
+	run_for(0.15)
+	ok(r.position.y > 0.3 and m.thumb == 3, "jumping with one thumb while running with the other")
+	poke(4, Vector2.ZERO, false)
+	poke(3, Vector2.ZERO, false)
+	run_for(1.0)
+	var was: float = r.position.x
+	run_for(0.3)
+	ok(absf(r.position.x - was) < 0.1, "letting go stops")
+	poke(5, m.hud.spots()[1][0])
+	ok(r.want_shove, "the other button shoves")
+	poke(5, Vector2.ZERO, false)
+	poke(6, Vector2(50, 50))
+	ok(m.paused, "the corner pauses")
+	poke(6, m.hud.size / 2 + m.hud.CARRY_ON.get_center())
+	ok(not m.paused, "and carries on")
+	m.hud.size = Vector2(1280, 2770)
+	var t: float = m.s
+	run_for(0.5)
+	ok(m.upright() and m.s == t, "held upright, the game waits")
+	key(KEY_W, true)
+	key(KEY_W, false)
+	ok(not m.touchy, "a key puts the thumbs away")
 func run_for(secs: float) -> void:
 	for i in int(secs * 60): m.tick(1 / 60.0)
 func play(file: String) -> void:
@@ -34,7 +90,9 @@ func run(main, args) -> void:
 		balance(int(args[i + 1]), m.GAMES)
 	elif args.size() > i and args[i] == "speed": speed()
 	elif args.size() > i + 2 and args[i] == "balance": balance(int(args[i + 1]), args[i + 2].split(","))
-	else: rules()
+	else:
+		rules()
+		thumbs()
 	finish()
 func speed() -> void: # how long one frame of thinking takes, and how much there is to draw
 	m.set_crowd(8)

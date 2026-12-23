@@ -2,7 +2,7 @@
 
 A party game for 1 to 8 players, as raccoons in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium. Bots fill the empty seats.
 
-**[Play it in your browser](https://ringtails.jaybulb.com)**. It's free, and there's nothing to install. You need a keyboard or a gamepad.
+**[Play it in your browser](https://ringtails.jaybulb.com)**. It's free, and there's nothing to install. On a computer, use a keyboard or gamepads. On a phone, hold it sideways and use your thumbs.
 
 [![Eight raccoons on a rug under the word Ringtails](docs/ringtails.jpg)](https://ringtails.jaybulb.com)
 
@@ -31,12 +31,13 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 | Keyboard 2 | Arrows | . | / |
 | Keyboard 3 | IJKL | U | O |
 | Gamepad | Stick | A | X |
+| Phone | Left thumb | Jump button | Shove button |
 
 Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
 ## Run it from the code
 
-It's early, and there are no downloads yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web. So far people have only played it on macOS 13; the browser version is checked in Chrome.
+It's early, and there are no downloads yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web. So far people have only played it on macOS 13; the browser version is checked in Chrome, Safari's engine and an imitation phone, not on a real phone yet.
 
 Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. All the sound comes from `godot/tools/audio.py`.
 

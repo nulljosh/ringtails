@@ -3,6 +3,9 @@ class_name Hud extends Control
 const INK := Color("1a1122")
 const CREAM := Color("fff6e6")
 const GOLD := Color("ffd23e")
+const REACH := 85.0 # how far the thumb stick travels
+const CARRY_ON := Rect2(-330, 20, 310, 90) # from the middle of the screen
+const LEAVE := Rect2(20, 20, 310, 90)
 var main
 var font: Font = load("res://assets/font.ttf")
 var feed := []
@@ -31,6 +34,8 @@ func _init(m) -> void:
 	for i in 8: piece(card.bind(i))
 	piece(help)
 	piece(curtain)
+	piece(thumbs)
+	move_child(cards[10], 8) # under the curtain
 func piece(what: Callable) -> void:
 	var p := Piece.new()
 	p.hud = self
@@ -50,8 +55,35 @@ func place() -> void: # who shows where, and has anything changed?
 		var r = main.by_seat[i] if i < main.by_seat.size() else null
 		p.says([lobby, cw, r != null, r.bot, r.device, r.out, r.points, main.game.label(r)] if r else [lobby, cw])
 	cards[8].visible = lobby
-	cards[8].says(size)
-	cards[9].says([main.paused, snappedf(main.fade, 0.01), size])
+	cards[8].says([size, main.touchy])
+	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
+	cards[10].visible = main.touchy and main.stage in ["lounge", "count", "play", "end"]
+	cards[10].says([size, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
+func start_box() -> Rect2: return Rect2(size.x / 2 - 205, 222, 410, 60)
+func seat_at(at: Vector2) -> int: # a card along the bottom of the lobby
+	if at.y < size.y - 88: return -1
+	return clampi(int((at.x - size.x / 2) / (wide(8) + 8) + 4), 0, 7)
+func spots() -> Array: return [[Vector2(size.x - 120, size.y - 215), 88.0, "Jump"], [Vector2(size.x - 305, size.y - 165), 72.0, "Shove"]]
+func button_at(at: Vector2) -> int: # fat thumbs: anywhere on the right is one or the other
+	if at.x < size.x * 0.6: return -1
+	var p := spots()
+	return 0 if at.distance_to(p[0][0]) - p[0][1] < at.distance_to(p[1][0]) - p[1][1] else 1
+func thumbs() -> void: # stick, buttons and pause, for phones
+	var held: bool = main.thumb >= 0
+	var at: Vector2 = main.thumb_from if held else Vector2(175, size.y - 200)
+	on.draw_circle(at, 100, Color(INK, 0.4 if held else 0.3))
+	on.draw_circle(at + (main.thumb_at - main.thumb_from if held else Vector2.ZERO), 46, Color(CREAM, 0.85 if held else 0.5))
+	if not held: words("Run", at.x, at.y, 24, INK, 0.5, 0)
+	var i := 0
+	for b in spots():
+		var hit: bool = main.pushed.values().has(i)
+		on.draw_circle(b[0], b[1], Color(INK, 0.55))
+		on.draw_circle(b[0], b[1] - 7, Color(GOLD if i == 0 else Color("ff7a6e"), 1.0 if hit else 0.75))
+		words(b[2], b[0].x, b[0].y, 32 if i == 0 else 27, INK, 0.5, 0)
+		i += 1
+	if main.stage != "lounge":
+		panel(Rect2(24, 24, 68, 68), Color(INK, 0.5), 18)
+		for x in [46, 62]: on.draw_rect(Rect2(x, 42, 9, 32), CREAM)
 func wide(n: int) -> float: return minf(150 if main.stage == "lounge" else 196, (size.x - 24) / n - 8)
 func say(s: String, c: Color) -> void:
 	feed.append({s = s, c = c, t = 0.0})
@@ -114,8 +146,8 @@ func _draw() -> void:
 			words("RINGTAILS", w / 2, 100, 128 * k, GOLD)
 			words("A party for raccoons. In somebody else's house.", w / 2, 184, 27, CREAM)
 			var on := 0.75 + 0.25 * sin(clock * 5)
-			panel(Rect2(w / 2 - 205, 222, 410, 60), Color(GOLD, 1), 30, 4)
-			words("ENTER to start" if Input.get_connected_joypads().is_empty() else "ENTER or START", w / 2, 252, 32, INK.lightened(1 - on), 0.5, 0)
+			panel(start_box(), Color(GOLD, 1), 30, 4)
+			words("Tap to start" if main.touchy else "ENTER to start" if Input.get_connected_joypads().is_empty() else "ENTER or START", w / 2, 252, 32, INK.lightened(1 - on), 0.5, 0)
 		"card":
 			var slide := pop(s)
 			draw_rect(Rect2(0, 0, w, h), Color(INK, 0.45 * minf(1, s * 4)))
@@ -125,7 +157,7 @@ func _draw() -> void:
 			words(main.game.title(), w / 2 + off, h * 0.45, 104, CREAM)
 			words(main.game.how(), w / 2 - off, h * 0.585, 30, CREAM)
 			var keys := ["WASD run     SPACE jump     F shove", "ARROWS run     PERIOD jump     SLASH shove", "IJKL run     U jump     O shove"]
-			if main.humans.size() == 1: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
+			if main.humans.size() == 1 and not main.touchy: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
 			if main.twist and s > 0.7:
 				var k := pop(s - 0.7)
 				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)
@@ -134,7 +166,7 @@ func _draw() -> void:
 		"play", "end":
 			var left: float = main.game.limit - main.game.t
 			if main.stage == "play" and left < 100: words(str(ceili(maxf(0, left))), w / 2, 44, 58 if left > 5 else 58 + 22 * fmod(left, 1), CREAM if left > 5 else Color("ff5a4d"))
-			if main.twist: words(main.twist, 24, 40, 28, GOLD, 0)
+			if main.twist: words(main.twist, 112 if main.touchy else 24, 58 if main.touchy else 40, 28, GOLD, 0) # clear of the pause button
 			if main.stage == "end":
 				var win: Array = main.winners
 				var c: Color = win[0].tint if win.size() == 1 else CREAM
@@ -147,7 +179,7 @@ func _draw() -> void:
 		"scores": scores(w, h, s)
 		"podium":
 			words("%s wins the party!" % main.players[0].title, w / 2, 76, 78 * pop(s), main.players[0].tint.lightened(0.2))
-			if s > 3: words("ENTER for another party", w / 2, 140, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 5)))
+			if s > 3: words("Tap for another party" if main.touchy else "ENTER for another party", w / 2, 140, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 5)))
 	for i in feed.size():
 		var f: Dictionary = feed[i]
 		words(f.s, w - 28 + (1 - pop(f.t)) * 300, 44 + i * 36, 27, Color(f.c.lightened(0.2), clampf((2.2 - f.t) * 3, 0, 1)), 1)
@@ -159,8 +191,17 @@ func curtain() -> void:
 	if main.paused:
 		on.draw_rect(Rect2(0, 0, w, h), Color(INK, 0.7))
 		words("Paused", w / 2, h * 0.4, 110, CREAM)
-		words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
+		if main.touchy:
+			for x in [[CARRY_ON, "Carry on", GOLD], [LEAVE, "Leave", CREAM]]:
+				var r := Rect2(x[0].position + size / 2, x[0].size)
+				panel(r, x[2], 45, 4)
+				words(x[1], r.get_center().x, r.get_center().y, 36, INK, 0.5, 0)
+		else: words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
 	if main.fade > 0: on.draw_rect(Rect2(0, 0, w, h), Color(INK, main.fade))
+	if main.upright():
+		on.draw_rect(Rect2(0, 0, w, h), INK)
+		words("RINGTAILS", w / 2, h * 0.4, 170, GOLD)
+		words("Turn your phone sideways", w / 2, h * 0.52, 72, CREAM)
 func card(i: int) -> void: # along the bottom: a seat in the lobby, a score in a game
 	var r = main.by_seat[i] if i < main.by_seat.size() else null
 	var cw := wide(8 if main.stage == "lounge" else main.by_seat.size())
@@ -185,6 +226,10 @@ func card(i: int) -> void: # along the bottom: a seat in the lobby, a score in a
 func help() -> void:
 	var w := size.x
 	var h := size.y
+	if main.touchy:
+		panel(Rect2(w / 2 - 270, h - 140, 540, 46), Color(INK, 0.72), 18)
+		words("Tap a seat below to change how many play", w / 2, h - 117, 22, CREAM)
+		return
 	panel(Rect2(w / 2 - 590, h - 158, 1180, 68), Color(INK, 0.72), 18)
 	words("Join:  WASD, jump SPACE, shove F      Arrows, jump PERIOD, shove SLASH      IJKL, jump U, shove O      Gamepad: A jump, X shove", w / 2, h - 134, 19, CREAM)
 	words("- and + change the number of bots      F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))

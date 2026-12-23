@@ -20,11 +20,10 @@ Leaf blower (blow the leader back four rooms), squeaky toy (send the homeowner t
 One key each, so eight people fit round one keyboard: Lights on, Fridge raid, Bin lids, Quick coat, Jam jar. Paint and hide is still its own mode on the menu.
 
 ## Order of work
-- [x] 0.1 Paint and hide: solo hide, solo find, two players on one Mac
-- [x] 0.2 The party: house board, snacks, window, four items, five minigames, bots, 2 to 8 players on one keyboard
-- [ ] 0.3 Play it with real people and fix what isn't funny. Controllers. Paint and hide as a party round
-- [ ] 0.4 New trailer with the party in it
-- [ ] 0.5 Online rooms with a code. The biggest job, so only once friends laugh at 0.3
+The 2D version is a poor party game next to the two that inspired it. Those are 3D, online, and you run around freely. The next version is a rebuild.
+- [ ] 0.3 3D rebuild with online play from the start. Next up. First cut: one room, a raccoon you can run as, working paint. Godot, once Joshua says yes to installing it (not installed yet)
+- [ ] 0.4 Play it with real people and fix what isn't funny. Controllers. Paint and hide as a party round
+- [ ] 0.5 New trailer with the party in it
 - [ ] 1.0 Steam
 
 ## Steam

@@ -7,6 +7,15 @@ const KEYS := [
 	[KEY_W, KEY_S, KEY_A, KEY_D, KEY_SPACE, KEY_F],
 	[KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_PERIOD, KEY_SLASH],
 	[KEY_I, KEY_K, KEY_J, KEY_L, KEY_U, KEY_O]]
+# Now and then a round gets one of these. The list after each says which games it would ruin.
+const TWISTS := {
+	"Moon Gravity": [], "Big Heads": [], "Zoomies": ["lights"], "Slippery Paws": ["lights", "crumble", "rumble"], "Mega Shove": ["rumble", "spin"]}
+var twist := ""
+var pull := 1.0 # gravity
+var pace := 1.0 # running speed
+var grip := 1.0
+var punch := 1.0 # shoves
+var noggin := 1.0 # head size
 var stage := ""
 var s := 0.0 # time in this stage
 var real := 0.0
@@ -188,8 +197,16 @@ func open(file: String) -> void:
 	glow = 1.0
 	fade = 1.0
 	slow = 1.0
+func twisted(x: String) -> void:
+	twist = x
+	pull = 0.5 if x == "Moon Gravity" else 1.0
+	pace = 1.35 if x == "Zoomies" else 1.0
+	grip = 0.14 if x == "Slippery Paws" else 1.0
+	punch = 1.5 if x == "Mega Shove" else 1.0
+	noggin = 1.75 if x == "Big Heads" else 1.0
 func lounge() -> void:
 	paused = false
+	twisted("")
 	open("lounge")
 	set_crowd(crowd)
 	fade = 0
@@ -210,6 +227,8 @@ func next() -> void:
 		bag.shuffle()
 	players = by_seat.duplicate()
 	bag_name = bag.pop_back()
+	var odd: Array = TWISTS.keys().filter(func(x): return not TWISTS[x].has(bag_name) and x != twist)
+	twisted(odd.pick_random() if round_no > 1 and randf() < 0.5 else "")
 	open(bag_name)
 	sound.tune("music_game", 1.12 if round_no == rounds else 1.0)
 	sound.play("whoosh", 0.6)
@@ -244,6 +263,7 @@ func after_scores() -> void:
 		return
 	players = by_seat.duplicate()
 	players.sort_custom(func(a, b): return rank(a, false) < rank(b, false))
+	twisted("")
 	open("podium")
 	sound.play("win")
 	sound.tune("music_lounge", 1.1)

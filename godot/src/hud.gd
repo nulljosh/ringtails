@@ -77,11 +77,16 @@ func _draw() -> void:
 			words("Game %d of %d%s" % [main.round_no, main.rounds, "   DOUBLE POINTS" if main.round_no == main.rounds else ""], w / 2 - off, h * 0.33, 30, GOLD)
 			words(main.game.title(), w / 2 + off, h * 0.45, 104, CREAM)
 			words(main.game.how(), w / 2 - off, h * 0.585, 30, CREAM)
-			if s > 0.5: words("Get ready", w / 2, h * 0.78, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 6)))
+			if main.twist and s > 0.7:
+				var k := pop(s - 0.7)
+				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)
+				words("Twist: %s!" % main.twist, w / 2, h * 0.7 + 33 * k, 36 * k, INK, 0.5, 0)
+			elif s > 0.5: words("Get ready", w / 2, h * 0.78, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 6)))
 		"play", "end":
 			bar(w, h)
 			var left: float = main.game.limit - main.game.t
 			if main.stage == "play" and left < 100: words(str(ceili(maxf(0, left))), w / 2, 44, 58 if left > 5 else 58 + 22 * fmod(left, 1), CREAM if left > 5 else Color("ff5a4d"))
+			if main.twist: words(main.twist, 24, 40, 28, GOLD, 0)
 			if main.stage == "end":
 				var win: Array = main.winners
 				var c: Color = win[0].tint if win.size() == 1 else CREAM

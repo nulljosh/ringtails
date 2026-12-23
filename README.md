@@ -1,26 +1,41 @@
 # Ringtails
 
-You're a raccoon. The house isn't yours. Grab snacks, get them out the window, and don't let the homeowner catch you.
+A party game for 2 to 8 raccoons in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium.
 
-An early Mac party game for 2 to 8 players on one keyboard, one key each. Bots fill the empty seats.
+Bots fill the empty seats, so it works with one of you or eight.
 
-![The house board](media/board.png)
-![Jumping bin lids](media/lids.png)
+## The games
 
-- **Party:** scurry round the house, use items on your friends, and play a minigame every round. There are five.
-- **Paint and hide:** pick colours off the wall, paint yourself to match, and hold still while the light comes round.
+- **Table Rumble:** shove everybody off a shrinking table
+- **Crumbly Floor:** tiles crack, then drop
+- **Snack Grab:** run snacks to the window, or knock them out of somebody's paws
+- **Lights On:** tiptoe to the fridge, and freeze when the homeowner looks
+- **Hot Alarm:** pass the clock before it goes off
+- **Mop Spin:** jump the mops
+- **Paint the Floor:** cover the most floor in your colour
+- **Golden Doughnut:** hang on to it for ten seconds
 
-[Trailer](media/trailer.mp4) and [gameplay](media/gameplay.mp4). Both were recorded before the party mode, so they only show paint and hide.
+Some rounds come with a twist, like moon gravity or very big heads. The last round pays double.
+
+## Controls
+
+| Player | Run | Jump | Shove |
+|---|---|---|---|
+| Keyboard 1 | WASD | Space | F |
+| Keyboard 2 | Arrows | . | / |
+| Keyboard 3 | IJKL | U | O |
+| Gamepad | Stick | A | X |
+
+Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
 ## Run it
 
-You need a Mac on macOS 13 or later with Xcode installed.
+It's early and there is no release yet. Open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. It uses Godot's simplest renderer, so older computers are fine: macOS 10.15 or later, Windows, Linux, or a web browser.
 
-```
-./build.sh
-open build/Ringtails.app
-```
+Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots.
 
-`build.sh` also runs the tests, including a scripted playthrough. `film.swift` and `score.py` make the videos and need ffmpeg.
+Every push is tested, filmed and built for each platform on GitHub, under Actions.
 
-This version is flat. A 3D one with online play is next, see [the roadmap](roadmap.md).
+## The first version
+
+`flat/` holds the original 2D Mac game, with a board, turns, and paint and hide. It needs macOS 13 or later and Xcode: `flat/build.sh`, then open `flat/build/Ringtails.app`.

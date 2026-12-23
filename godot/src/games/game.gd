@@ -54,10 +54,10 @@ func physics(dt: float) -> void:
 				var d: Vector3 = b.position - a.position
 				if absf(d.y) > 1.3: continue
 				d.y = 0
-				if d.length() < 1.35 and (d.length() < 0.5 or d.normalized().dot(a.forward) > 0.35):
+				if d.length() < 1.35 + (main.noggin - 1) * 0.4 and (d.length() < 0.5 or d.normalized().dot(a.forward) > 0.35):
 					a.hit_list.append(b)
 					var dir: Vector3 = (d.normalized() + a.forward).normalized() if d.length() > 0.05 else a.forward
-					b.knock(dir * kick + Vector3(0, 5.5, 0))
+					b.knock(dir * kick * main.punch + Vector3(0, 5.5, 0))
 					main.sound.play("bonk", randf_range(0.85, 1.2))
 					main.fx.burst(b.position + Vector3(0, 1, 0), Color("fff3b0"), 10)
 					main.shake(0.16)

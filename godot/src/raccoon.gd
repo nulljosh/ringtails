@@ -189,8 +189,8 @@ func step(dt: float, game) -> void:
 	var free := stun <= 0 and lunge <= 0
 	if free:
 		var aim := Vector3(move.x, 0, move.y).limit_length(1.0)
-		var grip := 60.0 if grounded else 26.0
-		var flat := Vector3(vel.x, 0, vel.z).move_toward(aim * SPEED * boost, grip * dt)
+		var grip: float = (60.0 if grounded else 26.0) * game.main.grip
+		var flat := Vector3(vel.x, 0, vel.z).move_toward(aim * SPEED * boost * game.main.pace, grip * dt)
 		vel.x = flat.x
 		vel.z = flat.z
 		if aim.length() > 0.15: face = lerp_angle(face, atan2(aim.x, aim.z), minf(1, dt * 16))
@@ -211,7 +211,7 @@ func step(dt: float, game) -> void:
 		vel.x = move_toward(vel.x, 0, 16 * dt)
 		vel.z = move_toward(vel.z, 0, 16 * dt)
 	want_shove = false
-	vel.y -= GRAVITY * dt
+	vel.y -= GRAVITY * game.main.pull * dt
 	var was := position.y
 	position += vel * dt
 	position = game.keep_in(position, self)
@@ -256,6 +256,7 @@ func animate(dt: float, game) -> void:
 		arms[i].rotation.x = lerpf(arms[i].rotation.x, arm_x, minf(1, dt * 20))
 		arms[i].rotation.z = lerpf(arms[i].rotation.z, arm_z, minf(1, dt * 20))
 	head.rotation.z = idle * 0.05 + (sin(clock * 9) * 0.2 if cheer else 0.0)
+	head.scale = head.scale.lerp(Vector3.ONE * game.main.noggin, minf(1, dt * 6))
 	head.rotation.x = sin(clock * 2.1) * 0.04
 	for i in tail.size():
 		tail[i].rotation.y = sin(clock * (4 + run) - i * 0.7) * (0.16 + run * 0.012)

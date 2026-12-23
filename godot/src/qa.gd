@@ -140,6 +140,18 @@ func rules() -> void:
 	ok(a.score > 1.9 and b.score == 0, "holding scores")
 	m.game.on_hit(b, a)
 	ok(m.game.who == null, "a shove drops the doughnut")
+	for x in m.TWISTS:
+		play("paint")
+		m.twisted(x)
+		a.position = Vector3(-4, 0, 0)
+		key(KEY_D, true)
+		key(KEY_SPACE, true)
+		run_for(0.33)
+		key(KEY_SPACE, false)
+		key(KEY_D, false)
+		var says: Dictionary = {"Moon Gravity": a.position.y > 2.2, "Zoomies": a.vel.x > 8, "Slippery Paws": a.vel.x < 4, "Mega Shove": m.punch > 1, "Big Heads": a.head.scale.x > 1.4}
+		ok(says[x], "twist %s works" % x)
+	m.twisted("")
 	key(KEY_ESCAPE, true)
 	ok(m.paused, "ESC pauses")
 	key(KEY_BACKSPACE, true)

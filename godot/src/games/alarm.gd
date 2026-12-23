@@ -1,4 +1,5 @@
 extends MiniGame
+var last := 0.0
 var clocks := [] # each: node, who, fuse, full, wait, beep
 func title(): return "Hot Alarm"
 func how(): return "Got the clock? Touch somebody, quick. It's going to blow."
@@ -43,9 +44,11 @@ func tick(dt):
 			for o in alive():
 				if o != c.who and not has(o) and o.position.distance_to(c.who.position) < 1.15:
 					main.sound.play("pop", 0.7)
-					main.fx.text("Yours!", o.position + Vector3(0, 2.8, 0), o.tint)
+					if not o.bot or t - last > 1.6: # not a wall of words
+						last = t
+						main.fx.text("Yours!", o.position + Vector3(0, 2.8, 0), o.tint)
 					c.who = o
-					c.wait = 0.55
+					c.wait = 0.8
 					break
 		if c.fuse <= 0: boom(c)
 func boom(c):

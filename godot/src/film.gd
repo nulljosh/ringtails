@@ -23,6 +23,7 @@ func shoot(m) -> void: # on to the next game, or stop
 		m.round_no = LONG.keys().find(x)
 		m.bag = [x]
 		m.next()
+		m.twisted({crumble = "Moon Gravity", snacks = "Big Heads", paint = "Slippery Paws", doughnut = "Mega Shove"}.get(x, ""))
 func tick(m, dt: float) -> void:
 	match m.stage:
 		"lounge": if m.s > 6: shoot(m)

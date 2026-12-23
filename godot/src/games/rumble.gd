@@ -18,7 +18,7 @@ func build():
 	Kit.tube(self, Vector3(0, -2.9, 0), 1.6, 0.9, 5, Kit.mat(Color("8a4a35")))
 func floor_at(p): return 0.0 if Vector2(p.x, p.z).length() < radius() else -100.0
 func tick(_dt):
-	kick = 6.0 + t * 0.17 # it gets meaner
+	kick = 4.4 + minf(1.6, players.size() * 0.3) + t * 0.17 # gentler with few players, and it gets meaner
 	var k := radius() / r0
 	top.scale = Vector3(k, 1, k)
 func think(r, dt):

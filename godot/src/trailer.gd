@@ -39,7 +39,7 @@ class Card extends Control: # the only words on screen
 		if x.has("last"):
 			line("RINGTAILS", size.y * 0.34, size.y * 0.24 * k, Hud.GOLD)
 			if film.t > BAR * 0.5: line("A party game for 1 to 8 players", size.y * 0.46, size.y * 0.055, Hud.CREAM)
-			if film.t > BAR: line("github.com/nulljosh/ringtails", size.y * 0.92, size.y * 0.045, Hud.CREAM)
+			if film.t > BAR: line("ringtails.jaybulb.com", size.y * 0.92, size.y * 0.045, Hud.CREAM)
 			var gone: float = 1 - clampf(film.left * 1.6, 0, 1)
 			if gone > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(Hud.INK, gone))
 		else: line(x.say, size.y * (0.16 if x.has("high") else 0.92), size.y * 0.1 * k, Hud.CREAM)

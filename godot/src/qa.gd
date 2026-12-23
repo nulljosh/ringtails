@@ -345,6 +345,16 @@ func rules() -> void:
 	ok(m.paused, "a gamepad that drops out pauses")
 	pad(JOY_BUTTON_BACK)
 	ok(m.stage == "lounge" and not m.paused, "BACK leaves")
+	ok(m.humans.is_empty() and m.by_seat[0].bot, "a gamepad that never came back loses its seat to a bot")
+	pad(JOY_BUTTON_A)
+	m.unplugged(0, false)
+	ok(m.humans.is_empty() and m.by_seat[0].bot and m.crowd == 5, "so does one that drops out in the lobby")
+	pad(JOY_BUTTON_START)
+	m.unplugged(0, false)
+	ok(m.stage == "card" and m.paused, "one that drops out on the title card pauses")
+	pad(JOY_BUTTON_START)
+	ok(m.stage == "card" and not m.paused, "and START carries on from there")
+	m.lounge()
 
 func party(n: int) -> void: # whole parties, all bots
 	var wins := {}

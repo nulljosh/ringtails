@@ -177,7 +177,18 @@ func fresh(at: Vector3) -> void:
 	for c in hold.get_children(): c.queue_free()
 	for b in smears: b.visible = false
 	jam = 0
+	paint(null)
 
+func paint(c) -> void: # a coat of paint from hat to tail, or null to wash it off. Eyes and outlines stay clean
+	var coat: StandardMaterial3D = null
+	if c != null:
+		coat = StandardMaterial3D.new()
+		coat.albedo_color = Color(c, 0.8)
+		coat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		coat.roughness = 0.85
+	for n in rig.find_children("*", "MeshInstance3D", true, false):
+		var m: StandardMaterial3D = n.material_override
+		if m and not m.emission_enabled and m.cull_mode != BaseMaterial3D.CULL_FRONT: n.material_overlay = coat
 func mess(c: Color) -> void: # splattered: one more smear, and sticky feet
 	jam = 3.5
 	jam_c = c

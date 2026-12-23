@@ -196,7 +196,9 @@ func curtain() -> void:
 				var r := Rect2(x[0].position + size / 2, x[0].size)
 				panel(r, x[2], 45, 4)
 				words(x[1], r.get_center().x, r.get_center().y, 36, INK, 0.5, 0)
-		else: words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
+		else:
+			words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
+			if main.humans.any(func(d): return d >= main.PADS): words("Gamepad: START carry on      BACK leave the party", w / 2, h * 0.62, 30, GOLD)
 	if main.fade > 0: on.draw_rect(Rect2(0, 0, w, h), Color(INK, main.fade))
 	if main.upright():
 		on.draw_rect(Rect2(0, 0, w, h), INK)
@@ -232,7 +234,7 @@ func help() -> void:
 		return
 	panel(Rect2(w / 2 - 590, h - 158, 1180, 68), Color(INK, 0.72), 18)
 	words("Join:  WASD, jump SPACE, shove F      Arrows, jump PERIOD, shove SLASH      IJKL, jump U, shove O      Gamepad: A jump, X shove", w / 2, h - 134, 19, CREAM)
-	words("- and + change the number of bots      F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
+	words("- and +, or LB and RB, change the number of bots     F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
 func scores(w: float, h: float, s: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.62 * minf(1, s * 4)))
 	words("Scores" if main.round_no < main.rounds else "Final scores", w / 2, 66, 76 * pop(s), GOLD)

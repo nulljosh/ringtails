@@ -16,6 +16,7 @@ A party game for 1 to 8 players, as raccoons in somebody else's house. Everybody
 - **Mop Spin:** jump the mops
 - **Paint the Floor:** cover the most floor in your colour
 - **Golden Doughnut:** hang on to it for ten seconds
+- **Paint and Hide:** run through a puddle, then stand on a rug of the same colour before the homeowner looks
 
 Everybody is covered in jam. Every shove leaves a splat, and sticky feet leave prints. Soda cans drop in too: shove one and it fizzes, spins off and blows up on whoever it finds.
 
@@ -34,6 +35,8 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 | Phone | Left thumb | Jump button | Shove button |
 
 Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
+
+On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of raccoons.
 
 ## Run it from the code
 

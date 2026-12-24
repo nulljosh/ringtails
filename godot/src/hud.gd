@@ -204,7 +204,7 @@ func _draw() -> void:
 		"scores": scores(w, h, s)
 		"podium":
 			words("%s wins the party!" % main.players[0].title, w / 2, 76, 78 * pop(s), main.players[0].tint.lightened(0.2))
-			if s > 3: words("Tap for another party" if main.touchy else "ENTER for another party", w / 2, 140, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 5)))
+			if s > 3: words("Tap for another party" if main.touchy else "ENTER for another party" if Input.get_connected_joypads().is_empty() else "ENTER or START for another party", w / 2, 140, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 5)))
 	for i in feed.size():
 		var f: Dictionary = feed[i]
 		words(f.s, w - 28 + (1 - pop(f.t)) * 300, 44 + i * 36, 27, Color(f.c.lightened(0.2), clampf((2.2 - f.t) * 3, 0, 1)), 1)

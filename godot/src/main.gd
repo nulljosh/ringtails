@@ -3,6 +3,7 @@ extends Node3D
 const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut", "hide"]
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
 const TOUCH := 3 # one player on a phone's screen
+const NOBODY := 1 << 40 # no finger. Not -1: iPhones number fingers how they like, below zero too
 const PADS := 10 # device numbers from here up are gamepads
 const NET := 100 # and from here up, people playing online, by seat
 const KEYS := [
@@ -37,7 +38,7 @@ var crowd := 6
 var humans: Array = [] # devices, in seat order
 var down := {}
 var touchy := false # thumbs, not keys
-var thumb := -1 # the finger running
+var thumb := NOBODY # the finger running
 var thumb_from := Vector2.ZERO
 var thumb_at := Vector2.ZERO
 var pushed := {} # finger to button
@@ -182,7 +183,7 @@ func set_touchy(x: bool) -> void:
 	get_viewport().scaling_3d_scale = 0.7 if x else 1.0 # phone screens have far more dots than they need
 	if not x: let_go()
 func let_go() -> void:
-	thumb = -1
+	thumb = NOBODY
 	pushed.clear()
 func upright() -> bool: return touchy and hud.size.y > hud.size.x
 func finger(i: int, at: Vector2) -> void:
@@ -218,7 +219,7 @@ func finger(i: int, at: Vector2) -> void:
 	if b >= 0:
 		pushed[i] = b
 		press(TOUCH, b == 0, b == 1)
-	elif at.x < hud.size.x * 0.5 and thumb < 0:
+	elif at.x < hud.size.x * 0.5: # the newest finger runs, in case the phone never said the last one left
 		thumb = i
 		thumb_from = at
 		thumb_at = at
@@ -260,7 +261,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed: finger(e.index, e.position)
 		else:
 			pushed.erase(e.index)
-			if e.index == thumb: thumb = -1
+			if e.index == thumb: thumb = NOBODY
 	elif e is InputEventScreenDrag:
 		if e.index == thumb:
 			thumb_at = e.position
@@ -295,7 +296,7 @@ func steer(r) -> void:
 func stick(device: int) -> Vector2:
 	var v := Vector2.ZERO
 	if device == TOUCH:
-		if thumb >= 0: v = (thumb_at - thumb_from) / (Hud.REACH * 0.7)
+		if thumb != NOBODY: v = (thumb_at - thumb_from) / (Hud.REACH * 0.7)
 		if v.length() < 0.2: v = Vector2.ZERO
 	elif device < PADS:
 		var k: Array = KEYS[device]

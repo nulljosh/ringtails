@@ -172,7 +172,11 @@ func _notification(what: int) -> void:
 		down.clear()
 		let_go()
 func unplugged(d: int, on: bool) -> void: # a flat battery shouldn't cost you the round
-	if not on and humans.has(PADS + d) and stage in ["count", "play"]: paused = true
+	if on or not humans.has(PADS + d): return
+	if stage == "lounge":
+		humans.erase(PADS + d)
+		set_crowd(crowd) # a bot takes the seat
+	elif stage != "podium": paused = true
 func set_touchy(x: bool) -> void:
 	touchy = x
 	get_viewport().scaling_3d_scale = 0.7 if x else 1.0 # phone screens have far more dots than they need
@@ -335,6 +339,8 @@ func lounge() -> void:
 	paused = false
 	twisted("")
 	open("lounge")
+	var pads := Input.get_connected_joypads() # one that never came back doesn't keep its seat
+	humans = humans.filter(func(d): return d < PADS or d >= NET or pads.has(d - PADS))
 	set_crowd(crowd)
 	fade = 0
 	sound.tune("music_lounge")

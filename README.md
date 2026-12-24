@@ -36,7 +36,7 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 
 Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
-On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of raccoons.
+On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of raccoons. If a gamepad drops out during a party, the game pauses. In the lobby, a bot takes its seat until you press a button to join again.
 
 ## Play online
 

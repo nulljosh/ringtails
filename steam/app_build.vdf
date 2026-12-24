@@ -1,0 +1,13 @@
+"AppBuild"
+{
+	"AppID" "REPLACE_WITH_STEAM_APP_ID"
+	"Desc" "Ringtails 0.3.0"
+	"Preview" "0"
+	"BuildOutput" "output"
+	"Depots"
+	{
+		"REPLACE_WITH_WINDOWS_DEPOT_ID" "depot_windows.vdf"
+		"REPLACE_WITH_MAC_DEPOT_ID" "depot_mac.vdf"
+		"REPLACE_WITH_LINUX_DEPOT_ID" "depot_linux.vdf"
+	}
+}

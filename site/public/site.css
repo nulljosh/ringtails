@@ -12,6 +12,7 @@ html { scroll-behavior: smooth; }
 .hero iframe { display: block; width: 100%; height: 100%; border: 0; }
 .tap, .leave { display: none; border: 0; cursor: pointer; }
 @media (hover: none) and (pointer: coarse) {
+  .hero { min-height: 0; }
   .tap { display: flex; position: absolute; inset: 0; width: 100%; align-items: flex-end; justify-content: center; padding: 0 0 12px; background: none; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
   .ready .tap { opacity: 1; pointer-events: auto; }
   .tap .button { height: 44px; padding: 0 20px; font: 400 20px/24px Lilita, sans-serif; }

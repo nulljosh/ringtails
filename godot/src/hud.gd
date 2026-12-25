@@ -86,7 +86,7 @@ func button_at(at: Vector2) -> int: # fat thumbs: anywhere on the right is one o
 	var p := spots()
 	return 0 if at.distance_to(p[0][0]) - p[0][1] < at.distance_to(p[1][0]) - p[1][1] else 1
 func thumbs() -> void: # stick, buttons and pause, for phones
-	var held: bool = main.thumb >= 0
+	var held: bool = main.thumb != main.NOBODY
 	var at: Vector2 = main.thumb_from if held else Vector2(175, size.y - 200)
 	on.draw_circle(at, 100, Color(INK, 0.4 if held else 0.3))
 	on.draw_circle(at + (main.thumb_at - main.thumb_from if held else Vector2.ZERO), 46, Color(CREAM, 0.85 if held else 0.5))

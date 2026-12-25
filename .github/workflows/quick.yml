@@ -1,0 +1,15 @@
+name: Quick
+on: { push: { branches: [quick] } }
+env: { GV: "4.7.2" }
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: |
+          set -o pipefail
+          timeout 300 godot --headless --path godot -- --qa rules 2>&1 | tee qa.log
+          ! grep -E 'SCRIPT ERROR|SHADER ERROR' qa.log
+          grep -q 'QA ALL GOOD' qa.log

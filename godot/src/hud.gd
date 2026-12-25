@@ -341,6 +341,7 @@ func controls() -> String:
 	if main.humans.size() != 1: return "Run, jump and shove with your own keys or gamepad"
 	return keys[main.humans[0]] if main.humans[0] < 4 else "STICK run     A jump     X shove"
 func help() -> void:
+	if main.film and "beat" in main.film: return # he's talking there
 	var w := size.x
 	var h := size.y
 	if main.touchy:

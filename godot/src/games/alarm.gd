@@ -3,6 +3,7 @@ var last := 0.0
 var clocks := [] # each: node, who, fuse, full, wait, beep
 func title(): return "Hot Alarm"
 func how(): return "Got the clock? Touch somebody, quick. It's going to blow."
+func teach(): return ["Don't be holding the clock when it blows", "Got it? Touch somebody to pass it on", "Haven't got it? Stay away from whoever does"]
 func build():
 	fizzy = true
 	knockout = true
@@ -23,7 +24,7 @@ func arm():
 	Kit.tube(n, Vector3(0, 0.35, 0.1), 0.33, 0.33, 0.1, Kit.mat(Color("fffbe8"))).rotation.x = PI / 2
 	for m in [-1.0, 1.0]: Kit.ball(n, Vector3(0.27 * m, 0.8, 0), Vector3.ONE * 0.17, Kit.mat(Color("ffd23e"), 0.2))
 	Kit.box(n, Vector3(0, 0.45, 0.17), Vector3(0.05, 0.24, 0.03), Kit.mat(Color("222222")))
-	var full := randf_range(5.0, 8.5) + (4.0 if alive().size() < 4 else 0.0)
+	var full := Same.rnd(5.0, 8.5) + (4.0 if alive().size() < 4 else 0.0)
 	clocks.append({node = n, who = free.pick_random(), fuse = full, full = full, wait = 0.5, beep = 0.0})
 func floor_at(_p): return 0.0
 func keep_in(p, r): return p if r and r.out else Vector3(clampf(p.x, -7.6, 7.6), p.y, clampf(p.z, -5.1, 5.1))
@@ -36,14 +37,14 @@ func tick(dt):
 		c.beep -= dt
 		var hot: float = 1 - c.fuse / c.full
 		if c.beep <= 0:
-			c.beep = lerpf(0.6, 0.09, hot)
+			c.beep = Same.mix(0.6, 0.09, hot)
 			main.sound.play("tick", 1 + hot * 0.7)
 		c.node.position = c.who.position + Vector3(0, 1.95, 0)
-		c.node.scale = Vector3.ONE * (1 + hot * 0.5 + sin(t * (20 + hot * 40)) * 0.1)
-		c.node.rotation.z = sin(t * 35) * 0.2 * hot
+		c.node.scale = Vector3.ONE * (1 + hot * 0.5 + Same.sine(t * (20 + hot * 40)) * 0.1)
+		c.node.rotation.z = Same.sine(t * 35) * 0.2 * hot
 		if c.wait <= 0 and c.who.stun <= 0:
 			for o in alive():
-				if o != c.who and not has(o) and o.position.distance_to(c.who.position) < 1.15:
+				if o != c.who and not has(o) and Same.dist(o.position, c.who.position) < 1.15:
 					main.sound.play("pop", 0.7)
 					if not o.bot or t - last > 1.6: # not a wall of words
 						last = t
@@ -63,9 +64,9 @@ func boom(c):
 	main.fx.splat(Vector3(r.position.x, 0, r.position.z), Color("5a3a2a"), 2.2)
 	for o in alive():
 		var d: Vector3 = o.position - r.position
-		if o != r and d.length() < 3.5: o.knock(d.normalized() * 8 + Vector3(0, 6, 0))
+		if o != r and Same.size(d) < 3.5: o.knock(Same.unit(d) * 8 + Vector3(0, 6, 0))
 	lose(r)
-	r.vel = Vector3(randf_range(-6, 6), 19, randf_range(3, 7))
+	r.vel = Vector3(Same.rnd(-6, 6), 19, Same.rnd(3, 7))
 	var n := alive().size()
 	if n > 1 and clocks.size() < (2 if n > 4 else 1): arm()
 func label(r): return "Out" if r.out else ("CLOCK!" if has(r) else "")
@@ -77,12 +78,12 @@ func think(r, dt):
 	for c in clocks:
 		var d: Vector3 = r.position - c.who.position
 		d.y = 0
-		if d.length() < 5: run += d.normalized() * (5.5 - d.length())
-	if run.length() < 0.3:
-		if not r.brain.has("to") or randf() < dt * 0.7: r.brain.to = Vector3(randf_range(-6, 6), 0, randf_range(-4, 4))
+		if Same.size(d) < 5: run += Same.unit(d) * (5.5 - Same.size(d))
+	if Same.size(run) < 0.3:
+		if not r.brain.has("to") or randf() < dt * 0.7: r.brain.to = Vector3(Same.rnd(-6, 6), 0, Same.rnd(-4, 4))
 		go(r, r.brain.to, 0.6)
 		return
 	run += Vector3(-r.position.x / 7.6, 0, -r.position.z / 5.1) * 2.6
-	run += Vector3(-r.position.z, 0, r.position.x).normalized() * 0.8
-	go(r, r.position + run.normalized() * 3, 0.75 + r.skill * 0.25)
+	run += Same.unit(Vector3(-r.position.z, 0, r.position.x)) * 0.8
+	go(r, r.position + Same.unit(run) * 3, 0.75 + r.skill * 0.25)
 	swing(r, nearest(r, alive()), dt, 1.5)

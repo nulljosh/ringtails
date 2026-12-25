@@ -6,13 +6,14 @@ var done := 0
 var sun: OmniLight3D
 func title(): return "Lights On"
 func how(): return "Tiptoe to the fridge. When the light comes on, don't move a whisker."
+func teach(): return ["Get to the fridge on the right", "Run while the light is off", "Light on? Let go of everything"]
 func build():
 	limit = 45
 	view = Vector3(0, 13.5, 14)
 	look = Vector3(1.6, 0.4, 0.4)
 	room(Color("3c5a4c"), Color("476a5a"), Color("5b4a86"))
 	slab(Vector3(23, 0.8, 11), Color("4f8fa8"))
-	for i in 8: Kit.box(self, Vector3(-0.5, 0.01, -4.55 + i * 1.3), Vector3(19, 0.03, 1.15), Kit.mat(Raccoon.TINTS[i].lerp(Color("4f8fa8"), 0.55)))
+	for i in 8: Kit.box(self, Vector3(-0.5, 0.01, -4.55 + i * 1.3), Vector3(19, 0.03, 1.15), Kit.mat(Critter.TINTS[i].lerp(Color("4f8fa8"), 0.55)))
 	Kit.box(self, Vector3(8.4, 0.03, 0), Vector3(0.4, 0.04, 10.6), Kit.mat(Color("ffffff"), 0.6))
 	Kit.box(self, Vector3(10.4, 2.2, -3.2), Vector3(1.8, 4.6, 2.8), Kit.mat(Color("eef5f5"), 0, true))
 	Kit.box(self, Vector3(9.45, 2.4, -2.2), Vector3(0.12, 1.4, 0.12), Kit.mat(Color("8b9aa0")))
@@ -29,20 +30,20 @@ func keep_in(p, _r): return Vector3(clampf(p.x, -10.6, 9.3), p.y, clampf(p.z, -5
 func tick(dt):
 	left -= dt
 	who.tick(dt)
-	who.rotation.y = lerp_angle(who.rotation.y, -PI / 2 if state == 2 else (0.6 if state == 1 else PI / 2), minf(1, dt * 14))
+	who.rotation.y = Same.turn(who.rotation.y, -PI / 2 if state == 2 else (0.6 if state == 1 else PI / 2), minf(1, dt * 14))
 	if left <= 0:
 		state = (state + 1) % 3
 		match state:
 			0:
-				left = randf_range(1.2, 3.0)
+				left = Same.rnd(1.2, 3.0)
 				who.wake(false)
 				main.mood(1.0)
 			1:
-				left = randf_range(0.35, 0.8)
+				left = Same.rnd(0.35, 0.8)
 				main.sound.play("creak")
 				main.hud.big("...", Color("ffd84d"), 0.5)
 			2:
-				left = randf_range(1.2, 1.9)
+				left = Same.rnd(1.2, 1.9)
 				who.wake(true)
 				main.sound.play("alarm")
 				main.hud.big("FREEZE!", Color("ff5a4d"), 0.9)
@@ -51,7 +52,7 @@ func tick(dt):
 	for r in players:
 		r.brain.grace = r.brain.get("grace", 0.0) - dt
 		if r.brain.has("home"): continue
-		if state == 2 and r.brain.grace <= 0 and r.stun <= 0 and r.safe <= 0 and r.position.x > -9 and (Vector2(r.vel.x, r.vel.z).length() > 0.8 or not r.grounded):
+		if state == 2 and r.brain.grace <= 0 and r.stun <= 0 and r.safe <= 0 and r.position.x > -9 and (Same.size(Vector2(r.vel.x, r.vel.z)) > 0.8 or not r.grounded):
 			r.knock(Vector3(-8, 9, 0), 1.1)
 			r.safe = 1.1
 			main.sound.play("bonk", 0.7)
@@ -77,12 +78,12 @@ func think(r, dt):
 		return
 	if state == 0:
 		b.nerve = randf()
-		b.lag = randf_range(0.05, 0.42) + (1 - r.skill) * 0.15
+		b.lag = Same.rnd(0.05, 0.42) + (1 - r.skill) * 0.15
 		if t > b.get("react", 0.3): go(r, r.position + Vector3(3, 0, 0))
 		swing(r, nearest(r, players), dt, 0.25)
 	elif state == 1:
 		if b.get("nerve", 1.0) < 0.45 * r.skill: r.move = Vector2.ZERO
 	else:
 		b.lag = b.get("lag", 0.2) - dt
-		b.react = t + randf_range(0.1, 0.3)
+		b.react = t + Same.rnd(0.1, 0.3)
 		if b.lag <= 0: r.move = Vector2.ZERO

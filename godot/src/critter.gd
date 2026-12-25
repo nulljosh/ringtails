@@ -1,6 +1,8 @@
-class_name Raccoon extends Node3D
-# One raccoon: how it moves, and how it wobbles.
+class_name Critter extends Node3D
+# One animal: how it moves, and how it wobbles. They all play the same, only the looks and the voice differ.
 const NAMES := ["Biscuit", "Pickles", "Waffles", "Crumb", "Nacho", "Toffee", "Gherkin", "Mochi"]
+const KINDS := ["raccoon", "penguin", "duck", "bear", "cat", "fox", "frog", "rabbit"]
+const FUR := [Color("8d8795"), Color("2f3a56"), Color("ffd84a"), Color("9a6440"), Color("5b5668"), Color("f07a2c"), Color("6cc24a"), Color("f6efe9")]
 const TINTS := [Color("ff5a4d"), Color("3d9bff"), Color("ffc52e"), Color("4fd16b"), Color("c56bff"), Color("ff8f2e"), Color("2ed6c8"), Color("ff86c0")]
 const SPEED := 6.8
 const JUMP := 9.6
@@ -50,49 +52,94 @@ var squash := 0.0
 var squash_v := 0.0
 var clock := 0.0
 
+var kind: String:
+	get: return KINDS[seat]
 var title: String:
 	get: return NAMES[seat]
 var tint: Color:
 	get: return TINTS[seat]
 var forward: Vector3:
-	get: return Vector3(sin(face), 0, cos(face))
+	get: return Vector3(Same.sine(face), 0, Same.cosine(face))
 
 func _init(s: int) -> void:
 	seat = s
 	clock = s * 0.7
-	skill = randf_range(0.65, 1.0)
+	skill = Same.rnd(0.65, 1.0)
 	add_child(rig)
-	var fur := Kit.mat(Color("8d8795"), 0, true)
+	var fur := Kit.mat(FUR[seat], 0, true)
 	var dark := Kit.mat(Color("2c2533"))
 	var pale := Kit.mat(Color("f2e9df"))
+	var beak := Kit.mat(Color("ff9d2e"), 0, true)
+	var pink := Kit.mat(Color("ff9db4"))
 	var shirt := Kit.mat(tint, 0, true)
 	Kit.ball(rig, Vector3(0, 0.62, 0), Vector3(0.42, 0.44, 0.38), shirt)
 	Kit.ball(rig, Vector3(0, 0.58, 0.16), Vector3(0.27, 0.3, 0.27), Kit.mat(tint.lightened(0.45)))
 	head.position = Vector3(0, 1.2, 0.04)
 	rig.add_child(head)
 	Kit.ball(head, Vector3.ZERO, Vector3(0.48, 0.4, 0.4), fur)
-	Kit.ball(head, Vector3(0, -0.12, 0.3), Vector3(0.2, 0.15, 0.2), pale)
-	Kit.ball(head, Vector3(0, -0.06, 0.5), Vector3(0.075, 0.06, 0.06), dark)
+	var paw: Material = {"raccoon": dark, "fox": dark, "penguin": fur, "cat": pale}.get(kind, fur)
+	var foot_: Material = beak if kind in ["penguin", "duck"] else paw
+	var eye := Vector3(0.17, 0.05, 0.37)
 	for m in [-1.0, 1.0]:
-		var patch := Kit.ball(head, Vector3(0.2 * m, 0.03, 0.27), Vector3(0.2, 0.13, 0.13), dark)
-		patch.rotation.z = -0.35 * m
-		Kit.ball(head, Vector3(0.17 * m, 0.05, 0.37), Vector3(0.085, 0.095, 0.06), Kit.mat(Color.WHITE, 0.25))
-		Kit.ball(head, Vector3(0.155 * m, 0.045, 0.42), Vector3(0.045, 0.055, 0.03), dark)
-		Kit.ball(head, Vector3(0.33 * m, 0.33, -0.02), Vector3(0.15, 0.17, 0.08), fur)
-		Kit.ball(head, Vector3(0.33 * m, 0.33, 0.04), Vector3(0.09, 0.11, 0.06), pale)
-		legs.append(_limb(Vector3(0.18 * m, 0.34, 0), Vector3(0.14, 0.24, 0.15), dark, 0.18))
-		arms.append(_limb(Vector3(0.38 * m, 0.8, 0.02), Vector3(0.12, 0.24, 0.12), dark, 0.18))
-	var at: Node3D = rig
-	for i in 5:
-		var seg := Node3D.new()
-		seg.position = Vector3(0, 0.4, -0.3) if i == 0 else Vector3(0, 0.06, -0.2)
-		at.add_child(seg)
-		var fat := 0.17 + 0.05 * sin(i * 0.8)
-		Kit.ball(seg, Vector3(0, 0, -0.08), Vector3(fat, fat, 0.16), fur if i % 2 == 0 else dark)
-		tail.append(seg)
-		at = seg
+		match kind:
+			"raccoon":
+				var patch := Kit.ball(head, Vector3(0.2 * m, 0.03, 0.27), Vector3(0.2, 0.13, 0.13), dark)
+				patch.rotation.z = -0.35 * m
+				_ear(Vector3(0.33 * m, 0.33, -0.02), Vector3(0.15, 0.17, 0.08), fur, pale)
+			"penguin": Kit.ball(head, Vector3(0.15 * m, 0.0, 0.24), Vector3(0.2, 0.23, 0.17), pale)
+			"bear": _ear(Vector3(0.36 * m, 0.3, -0.02), Vector3(0.16, 0.16, 0.1), fur, Kit.mat(Color("d9a679")))
+			"cat":
+				for h in 2: Kit.tube(head, Vector3(0.36 * m, 0.4 + h * 0.01, h * 0.05), 0.17 - h * 0.06, 0.0, 0.42 - h * 0.14, pink if h else fur, 4).rotation.z = -0.35 * m
+				for w in [-0.03, 0.05]: Kit.box(head, Vector3(0.38 * m, -0.1 + w, 0.32), Vector3(0.3, 0.018, 0.018), pale).rotation.z = (w * 3) * m
+			"fox":
+				for h in 2: Kit.tube(head, Vector3(0.35 * m, 0.42, h * 0.05), 0.18 - h * 0.07, 0.0, 0.5 - h * 0.18, dark if h else fur, 4).rotation.z = -0.3 * m
+				Kit.ball(head, Vector3(0.25 * m, -0.13, 0.2), Vector3(0.22, 0.16, 0.2), pale)
+			"frog":
+				Kit.ball(head, Vector3(0.24 * m, 0.3, 0.12), Vector3(0.19, 0.19, 0.17), fur)
+				Kit.ball(head, Vector3(0.3 * m, -0.1, 0.33), Vector3(0.08, 0.05, 0.04), pink)
+				eye = Vector3(0.24, 0.33, 0.24)
+			"rabbit":
+				_ear(Vector3(0.2 * m, 0.62, -0.04), Vector3(0.11, 0.36, 0.07), fur, pink).rotation.z = -0.16 * m
+				Kit.ball(head, Vector3(0.09 * m, -0.13, 0.36), Vector3(0.12, 0.1, 0.1), Kit.mat(Color.WHITE))
+		Kit.ball(head, Vector3(eye.x * m, eye.y, eye.z), Vector3(0.085, 0.095, 0.06), Kit.mat(Color.WHITE, 0.25))
+		Kit.ball(head, Vector3((eye.x - 0.015) * m, eye.y - 0.005, eye.z + 0.05), Vector3(0.045, 0.055, 0.03), dark)
+		legs.append(_limb(Vector3(0.18 * m, 0.34, 0), Vector3(0.14, 0.24, 0.15), paw, 0.18))
+		if kind in ["penguin", "duck", "frog"]: Kit.ball(legs[-1], Vector3(0, -0.36, 0.1), Vector3(0.18, 0.06, 0.24), foot_)
+		arms.append(_limb(Vector3(0.38 * m, 0.8, 0.02), Vector3(0.09, 0.28, 0.17) if kind in ["penguin", "duck"] else Vector3(0.12, 0.24, 0.12), paw, 0.18))
+	match kind: # noses, beaks and tails
+		"raccoon", "cat", "fox":
+			var snout := kind == "fox"
+			Kit.ball(head, Vector3(0, -0.12, 0.34 if snout else 0.3), Vector3(0.16, 0.12, 0.28) if snout else Vector3(0.2, 0.15, 0.2), pale)
+			Kit.ball(head, Vector3(0, -0.06, 0.6 if snout else 0.5), Vector3(0.075, 0.06, 0.06), pink if kind == "cat" else dark)
+			var at: Node3D = rig
+			for i in 5:
+				var seg := Node3D.new()
+				seg.position = Vector3(0, 0.4, -0.3) if i == 0 else Vector3(0, 0.06, -0.2)
+				at.add_child(seg)
+				var fat := 0.17 + 0.05 * Same.sine(i * 0.8)
+				if snout: fat = [0.12, 0.2, 0.25, 0.22, 0.14][i]
+				if kind == "cat": fat = 0.085
+				Kit.ball(seg, Vector3(0, 0, -0.08), Vector3(fat, fat, 0.16), (pale if i > 3 else fur) if kind != "raccoon" else fur if i % 2 == 0 else dark)
+				tail.append(seg)
+				at = seg
+		"penguin", "duck":
+			var wide := kind == "duck"
+			Kit.ball(head, Vector3(0, -0.09, 0.46), Vector3(0.21, 0.055, 0.2) if wide else Vector3(0.09, 0.07, 0.19), beak)
+			if wide: Kit.ball(head, Vector3(0, -0.15, 0.42), Vector3(0.16, 0.04, 0.16), Kit.mat(Color("e07b1c")))
+			_puff(Vector3(0, 0.5, -0.38), Vector3(0.14, 0.12, 0.2), fur)
+		"bear":
+			Kit.ball(head, Vector3(0, -0.11, 0.32), Vector3(0.2, 0.15, 0.17), Kit.mat(Color("d9a679")))
+			Kit.ball(head, Vector3(0, -0.05, 0.48), Vector3(0.09, 0.07, 0.06), dark)
+			_puff(Vector3(0, 0.48, -0.38), Vector3.ONE * 0.13, fur)
+		"frog":
+			Kit.box(head, Vector3(0, -0.12, 0.385), Vector3(0.42, 0.025, 0.05), dark)
+			for m in [-1.0, 1.0]: Kit.ball(head, Vector3(0.05 * m, 0.0, 0.4), Vector3(0.015, 0.02, 0.015), dark)
+		"rabbit":
+			Kit.ball(head, Vector3(0, -0.05, 0.42), Vector3(0.055, 0.045, 0.05), pink)
+			Kit.box(head, Vector3(0, -0.23, 0.4), Vector3(0.09, 0.1, 0.04), Kit.mat(Color.WHITE))
+			_puff(Vector3(0, 0.46, -0.4), Vector3.ONE * 0.17, Kit.mat(Color.WHITE, 0, true))
 	_hat()
-	Kit.weld(head, "head%d" % seat)
+	Kit.weld(head, "head%d" % seat, true)
 	Kit.weld(rig, "body%d" % seat)
 	for at_ in [Vector3(0.24, 0.82, 0.3), Vector3(-0.28, 0.5, 0.28), Vector3(0.1, 0.42, 0.42), Vector3(-0.36, 0.86, 0.12), Vector3(0.3, 1.34, 0.32)]:
 		var b := Kit.ball(rig, at_, Vector3(0.13, 0.1, 0.07), Kit.mat(Color("c81e4a")))
@@ -101,7 +148,7 @@ func _init(s: int) -> void:
 	stars.position.y = 1.95
 	rig.add_child(stars)
 	for i in 4:
-		Kit.ball(stars, Vector3(cos(i * PI / 2) * 0.45, 0, sin(i * PI / 2) * 0.45), Vector3.ONE * 0.09, Kit.mat(Color("ffe14d"), 1.0))
+		Kit.ball(stars, Vector3(Same.cosine(i * PI / 2) * 0.45, 0, Same.sine(i * PI / 2) * 0.45), Vector3.ONE * 0.09, Kit.mat(Color("ffe14d"), 1.0))
 	stars.visible = false
 	you.font = load("res://assets/font.ttf")
 	you.font_size = 90
@@ -118,6 +165,19 @@ func _init(s: int) -> void:
 	blob = Kit.tube(self, Vector3.ZERO, 0.42, 0.42, 0.01, Kit.mat(Color(0, 0, 0, 0.35)), 16)
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+func _ear(at: Vector3, r: Vector3, out_: Material, in_: Material) -> Node3D: # welded into the head, so the two parts turn together
+	var n := Node3D.new()
+	n.position = at
+	head.add_child(n)
+	Kit.ball(n, Vector3.ZERO, r, out_)
+	Kit.ball(n, Vector3(0, 0, r.z * 0.7), Vector3(r.x * 0.6, r.y * 0.68, r.z * 0.7), in_)
+	return n
+func _puff(at: Vector3, r: Vector3, m: Material) -> void: # a short tail
+	var n := Node3D.new()
+	n.position = at
+	rig.add_child(n)
+	Kit.ball(n, Vector3.ZERO, r, m)
+	tail.append(n)
 func _limb(at: Vector3, r: Vector3, m: Material, drop: float) -> Node3D:
 	var j := Node3D.new()
 	j.position = at
@@ -139,21 +199,21 @@ func _hat() -> void:
 			Kit.tube(head, top + Vector3(0, 0.22, 0), 0.25, 0.28, 0.42, c)
 		2: # crown
 			Kit.tube(head, top + Vector3(0, 0.06, 0), 0.28, 0.32, 0.18, gold)
-			for i in 6: Kit.tube(head, top + Vector3(cos(i * TAU / 6) * 0.29, 0.22, sin(i * TAU / 6) * 0.29), 0.08, 0.0, 0.18, gold)
+			for i in 6: Kit.tube(head, top + Vector3(Same.cosine(i * TAU / 6) * 0.29, 0.22, Same.sine(i * TAU / 6) * 0.29), 0.08, 0.0, 0.18, gold)
 		3: # chef
 			Kit.tube(head, top + Vector3(0, 0.1, 0), 0.25, 0.27, 0.25, white)
-			for i in 5: Kit.ball(head, top + Vector3(cos(i * TAU / 5) * 0.17, 0.32, sin(i * TAU / 5) * 0.17), Vector3.ONE * 0.19, white)
-		4: # sombrero
-			Kit.tube(head, top, 0.62, 0.66, 0.06, c)
-			Kit.ball(head, top + Vector3(0, 0.08, 0), Vector3(0.28, 0.3, 0.28), c)
+			for i in 5: Kit.ball(head, top + Vector3(Same.cosine(i * TAU / 5) * 0.17, 0.32, Same.sine(i * TAU / 5) * 0.17), Vector3.ONE * 0.19, white)
+		4: # beret, tipped over one ear
+			Kit.ball(head, top + Vector3(0.05, 0.04, 0), Vector3(0.3, 0.1, 0.28), c)
+			Kit.tube(head, top + Vector3(0.05, 0.16, 0), 0.03, 0.03, 0.1, c)
 		5: # beanie with a propeller
-			Kit.ball(head, top - Vector3(0, 0.06, 0), Vector3(0.36, 0.24, 0.34), c)
-			Kit.box(head, top + Vector3(0, 0.24, 0), Vector3(0.7, 0.03, 0.12), white)
-		6: # lampshade
-			Kit.tube(head, top + Vector3(0, 0.16, 0), 0.46, 0.24, 0.42, c)
+			Kit.ball(head, top - Vector3(0, 0.04, 0), Vector3(0.25, 0.2, 0.25), c)
+			Kit.box(head, top + Vector3(0, 0.22, 0), Vector3(0.6, 0.03, 0.11), white)
+		6: # a tiny lampshade between the eyes
+			Kit.tube(head, top + Vector3(0, 0.17, -0.06), 0.24, 0.12, 0.28, c)
 		7: # bow
-			for m in [-1.0, 1.0]: Kit.ball(head, top + Vector3(0.2 * m, 0.02, 0.05), Vector3(0.2, 0.15, 0.1), c)
-			Kit.ball(head, top + Vector3(0, 0.02, 0.08), Vector3.ONE * 0.09, white)
+			for m in [-1.0, 1.0]: Kit.ball(head, top + Vector3(0.16 * m, 0.0, 0.14), Vector3(0.16, 0.12, 0.08), c)
+			Kit.ball(head, top + Vector3(0, 0.0, 0.18), Vector3.ONE * 0.07, white)
 
 func fresh(at: Vector3) -> void:
 	position = at
@@ -220,25 +280,25 @@ func step(dt: float, game) -> void:
 	lunge = maxf(0, lunge - dt)
 	var free := stun <= 0 and lunge <= 0
 	if free:
-		var aim := Vector3(move.x, 0, move.y).limit_length(1.0)
+		var aim: Vector3 = Same.limit(Vector3(move.x, 0, move.y), 1.0)
 		var grip: float = (60.0 if grounded else 26.0) * game.main.grip
-		var flat := Vector3(vel.x, 0, vel.z).move_toward(aim * SPEED * boost * game.main.pace, grip * dt)
+		var flat := Same.toward(Vector3(vel.x, 0, vel.z), aim * SPEED * boost * game.main.pace, grip * dt)
 		vel.x = flat.x
 		vel.z = flat.z
-		if aim.length() > 0.15: face = lerp_angle(face, atan2(aim.x, aim.z), minf(1, dt * 16))
+		if Same.size(aim) > 0.15: face = Same.turn(face, Same.angle(aim.x, aim.z), minf(1, dt * 16))
 		if want_jump > 0 and grounded:
 			vel.y = JUMP
 			grounded = false
 			want_jump = 0
 			squash_v = 7
-			game.main.sound.play("jump", randf_range(0.9, 1.15))
+			game.main.sound.play("jump", Same.rnd(0.9, 1.15))
 		if want_shove and cool <= 0:
 			lunge = 0.2
 			cool = 0.75
 			hit_list = []
 			vel.x = forward.x * 12.5
 			vel.z = forward.z * 12.5
-			game.main.sound.play("whoosh", randf_range(0.9, 1.1))
+			game.main.sound.play("whoosh", Same.rnd(0.9, 1.1))
 	elif grounded and lunge <= 0:
 		vel.x = move_toward(vel.x, 0, 16 * dt)
 		vel.z = move_toward(vel.z, 0, 16 * dt)
@@ -251,6 +311,7 @@ func step(dt: float, game) -> void:
 	if vel.y <= 0 and was >= floor_y - 0.35 and position.y <= floor_y:
 		if not grounded and vel.y < -4:
 			squash_v = -8
+			if not bot: game.main.sound.play("land", 1.0, -10)
 			if stun > 0 and vel.y < -7: vel.y = -vel.y * 0.35
 			else: vel.y = 0
 		else: vel.y = 0

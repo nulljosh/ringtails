@@ -56,34 +56,39 @@ func place() -> void: # who shows where, and has anything changed?
 	var cw := wide(n)
 	for i in 8:
 		var p: Piece = cards[i]
-		p.visible = lobby or (i < n and main.stage in ["play", "end", "count", "podium"])
+		p.visible = lobby or (i < n and main.stage in ["learn", "play", "end", "count", "podium"])
 		if not p.visible: continue
 		p.position = Vector2(size.x / 2 + (i - (n - 1) / 2.0) * (cw + 8) - cw / 2, size.y - (84 if lobby else 72) - edge.z)
 		var r = main.by_seat[i] if i < main.by_seat.size() else null
-		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, main.game.label(r)] if r else [lobby, cw])
+		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, seat_note(r)] if r else [lobby, cw])
 	cards[8].visible = lobby
 	cards[8].says([size, main.touchy, edge])
 	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
-	cards[10].visible = main.touchy and main.stage in ["lounge", "count", "play", "end"]
+	cards[10].visible = main.touchy and main.stage in ["lounge", "learn", "count", "play", "end"]
 	cards[10].says([size, edge, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
-func pills() -> Array: # the small buttons in the lobby: where, what they say, what they do
+func pills() -> Array: # the buttons in the lobby: where, what they say, what they do, and is it a big one?
 	var net: Online = main.net
-	var keys := func(s: String, k: String) -> String: return s if main.touchy else "%s  (%s)" % [s, k]
-	var l := Rect2(size.x / 2 - 205, 294, 200, 48)
-	var r := Rect2(size.x / 2 + 5, 294, 200, 48)
-	if net.sock == null: return [[l, keys.call("Play online", "H"), net.host], [r, keys.call("Join a friend", "G"), net.ask]]
-	l.position.y = 338
-	r.position.y = 338
-	if net.hosting: return [[l, "Send link" if main.touchy and net.web else ("Copy link" if net.web else "Copy code") + ("" if main.touchy else "  (H)"), net.share], [r, "Leave", main.quit]]
-	return [[Rect2(size.x / 2 - 100, 338, 200, 48), "Leave", net.leave]]
+	var keys := func(t: String, k: String) -> String: return t if main.touchy else "%s  (%s)" % [t, k]
+	var mid := size.x / 2
+	if net.looking: return [[Rect2(mid - 100, 338, 200, 48), "Stop looking", net.hang_up, false]]
+	if net.sock == null: return [
+		[Rect2(mid - 205, 218, 410, 62), keys.call("Play online", "P"), net.quick, true],
+		[Rect2(mid - 205, 290, 200, 50), keys.call("With friends", "H"), net.host, false],
+		[Rect2(mid + 5, 290, 200, 50), keys.call("Enter a code", "G"), net.ask, false]]
+	if net.hosting and not net.public: return [
+		[Rect2(mid - 205, 338, 200, 48), "Send link" if main.touchy and net.web else keys.call("Copy link", "H"), net.share, false],
+		[Rect2(mid + 5, 338, 200, 48), "Leave", main.quit, false]]
+	return [[Rect2(mid - 100, 338, 200, 48), "Leave", main.quit, false]]
 func poke(at: Vector2) -> bool:
 	if main.stage != "lounge" or main.paused: return false
 	for x in pills():
 		if x[0].grow(4).has_point(at):
+			main.sound.play("tap")
 			x[2].call()
 			return true
 	return false
-func start_box() -> Rect2: return Rect2(size.x / 2 - 205, 222, 410, 60)
+func start_box() -> Rect2: return Rect2(size.x / 2 - 205, 350, 410, 50) if main.net.sock == null and not main.net.looking else Rect2(size.x / 2 - 205, 222, 410, 60)
+func ready_box() -> Rect2: return Rect2(size.x / 2 + 236, 142, 200, 58)
 func seat_at(at: Vector2) -> int: # a card along the bottom of the lobby
 	if at.y < size.y - 88 - edge.z: return -1
 	return clampi(int((at.x - size.x / 2) / (wide(8) + 8) + 4), 0, 7)
@@ -146,16 +151,40 @@ func panel(r: Rect2, c: Color, round := 16.0, edge := 0.0) -> void:
 		s.border_color = INK
 		boxes[k] = s
 	on.draw_style_box(boxes[k], r)
-func face(x: float, y: float, k: float, r, sad := false) -> void: # a little raccoon head
-	for m in [-1, 1]: on.draw_circle(Vector2(x + 15 * m * k, y - 14 * k), 8 * k, INK)
-	on.draw_circle(Vector2(x, y), 22 * k, INK)
-	on.draw_circle(Vector2(x, y), 19.5 * k, r.tint)
+func face(x: float, y: float, k: float, r, sad := false) -> void: # a little head: their own shape, with a ring in their colour
+	var at := Vector2(x, y)
+	var fur: Color = Critter.FUR[r.seat]
+	var eye := Vector2(8, -2)
 	for m in [-1, 1]:
-		on.draw_circle(Vector2(x + 8 * m * k, y - 1 * k), 7.5 * k, INK)
+		match r.kind:
+			"raccoon", "bear":
+				on.draw_circle(at + Vector2(15 * m, -14) * k, 8.5 * k, INK)
+				on.draw_circle(at + Vector2(15 * m, -14) * k, 5.5 * k, fur)
+			"cat", "fox":
+				for h in 2: on.draw_colored_polygon(PackedVector2Array([at + Vector2((22 - h * 3) * m, -4) * k, at + Vector2((19 - h) * m, -27 + h * 6) * k, at + Vector2((4 + h * 3) * m, -16) * k]), fur if h else INK)
+			"rabbit":
+				on.draw_line(at + Vector2(8 * m, -12) * k, at + Vector2(11 * m, -33) * k, INK, 12 * k)
+				on.draw_line(at + Vector2(8 * m, -12) * k, at + Vector2(11 * m, -31) * k, fur, 7 * k)
+			"frog":
+				eye = Vector2(11, -15)
+				on.draw_circle(at + Vector2(11 * m, -15) * k, 9.5 * k, INK)
+				on.draw_circle(at + Vector2(11 * m, -15) * k, 7.5 * k, fur)
+	on.draw_circle(at, 22 * k, INK)
+	on.draw_circle(at, 20 * k, r.tint)
+	on.draw_circle(at, 16.5 * k, fur)
+	if r.kind == "penguin": for m in [-1, 1]: on.draw_circle(at + Vector2(6 * m, 0) * k, 8.5 * k, CREAM)
+	for m in [-1, 1]:
+		var e := at + Vector2(eye.x * m, eye.y) * k
+		if r.kind == "raccoon": on.draw_circle(e, 7 * k, INK)
 		if sad:
-			for q in [-1, 1]: on.draw_line(Vector2(x + (8 * m - 3) * k, y - (1 + 3 * q) * k), Vector2(x + (8 * m + 3) * k, y - (1 - 3 * q) * k), CREAM, 2 * k)
-		else: on.draw_circle(Vector2(x + 8 * m * k, y - 1 * k), 3.4 * k, CREAM)
-	on.draw_circle(Vector2(x, y + 9 * k), 4 * k, INK)
+			for q in [-1, 1]: on.draw_line(e + Vector2(-3, 3 * q) * k, e + Vector2(3, -3 * q) * k, CREAM if r.kind == "raccoon" else INK, 2 * k)
+		else:
+			on.draw_circle(e, 4 * k, CREAM)
+			on.draw_circle(e, 2.2 * k, INK)
+	match r.kind:
+		"duck", "penguin": on.draw_colored_polygon(PackedVector2Array([at + Vector2(-8, 5) * k, at + Vector2(8, 5) * k, at + Vector2(0, 13) * k]), Color("ff9d2e"))
+		"frog": on.draw_line(at + Vector2(-8, 7) * k, at + Vector2(8, 7) * k, INK, 2.2 * k)
+		_: on.draw_circle(at + Vector2(0, 7) * k, 3.4 * k, Color("ff9db4") if r.kind in ["rabbit", "cat"] else INK)
 func pop(t: float) -> float: # overshoot, then settle
 	var u := clampf(t * 4, 0, 1)
 	return 1 + 2.7 * pow(u - 1, 3) + 1.7 * pow(u - 1, 2)
@@ -168,33 +197,36 @@ func _draw() -> void:
 		"lounge":
 			var k := 1 + sin(clock * 2.4) * 0.02
 			words("RINGTAILS", w / 2, 100, 128 * k, GOLD)
-			words("A party for raccoons. In somebody else's house.", w / 2, 184, 27, CREAM)
-			var on := 0.75 + 0.25 * sin(clock * 5)
-			panel(start_box(), Color(GOLD, 1), 30, 4)
+			words("Eight animals. Somebody else's house.", w / 2, 184, 27, CREAM)
+			var glow := 0.75 + 0.25 * sin(clock * 5)
+			var alone: bool = main.net.sock == null and not main.net.looking
+			if not main.net.looking and not (main.net.public and main.net.hosting == false): panel(start_box(), Color(INK, 0.8) if alone else GOLD, 25 if alone else 30, 0 if alone else 4)
 			var news: String = main.net.line()
 			if news:
 				var wide_ := font.get_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 48
 				panel(Rect2(w / 2 - wide_ / 2, 290, wide_, 42), Color(INK, 0.8), 21)
 				words(news, w / 2, 311, 24, CREAM, 0.5, 0)
 			for x in pills():
-				panel(x[0], Color(INK, 0.8), 24, 0)
-				words(x[1], x[0].get_center().x, x[0].get_center().y, 20, GOLD, 0.5, 0)
-			words("Waiting for the host" if main.net.sock and not main.net.hosting else "Tap to start" if main.touchy else "ENTER to start" if Input.get_connected_joypads().is_empty() else "ENTER or START", w / 2, 252, 32, INK.lightened(1 - on), 0.5, 0)
+				panel(x[0], GOLD if x[3] else Color(INK, 0.8), 30 if x[3] else 24, 4 if x[3] else 0)
+				words(x[1], x[0].get_center().x, x[0].get_center().y, 33 if x[3] else 20, INK.lightened(1 - glow) if x[3] else GOLD, 0.5, 0)
+			var go_: Vector2 = start_box().get_center()
+			if alone: words("Just this device" if main.touchy else "Just this device  (ENTER)" if Input.get_connected_joypads().is_empty() else "Just this device  (ENTER or START)", go_.x, go_.y, 20, GOLD, 0.5, 0)
+			elif main.net.sock and main.net.hosting: words("Start now" if main.touchy else "Start now  (ENTER)", go_.x, go_.y, 32, INK.lightened(1 - glow), 0.5, 0)
+			elif main.net.sock and not main.net.public: words("Waiting for the host", go_.x, go_.y, 30, INK.lightened(1 - glow), 0.5, 0)
 		"card":
 			var slide := pop(s)
 			draw_rect(Rect2(0, 0, w, h), Color(INK, 0.45 * minf(1, s * 4)))
 			var off := (1 - slide) * w
-			draw_colored_polygon(PackedVector2Array([Vector2(-20 - off, h * 0.3), Vector2(w + 20 - off, h * 0.24), Vector2(w + 20 - off, h * 0.66), Vector2(-20 - off, h * 0.7)]), Raccoon.TINTS[main.round_no % 8].darkened(0.1))
+			draw_colored_polygon(PackedVector2Array([Vector2(-20 - off, h * 0.3), Vector2(w + 20 - off, h * 0.24), Vector2(w + 20 - off, h * 0.66), Vector2(-20 - off, h * 0.7)]), Critter.TINTS[main.round_no % 8].darkened(0.1))
 			words("Game %d of %d%s" % [main.round_no, main.rounds, "   DOUBLE POINTS" if main.round_no == main.rounds else ""], w / 2 - off, h * 0.33, 30, GOLD)
 			words(main.game.title(), w / 2 + off, h * 0.45, 104, CREAM)
 			words(main.game.how(), w / 2 - off, h * 0.585, 30, CREAM)
-			var keys := ["WASD run     SPACE jump     F shove", "ARROWS run     PERIOD jump     SLASH shove", "IJKL run     U jump     O shove"]
-			if main.humans.size() == 1 and not main.touchy and not main.net.on: words(keys[main.humans[0]] if main.humans[0] < 3 else "STICK run     A jump     X shove", w / 2, h * 0.87, 26, CREAM)
 			if main.twist and s > 0.7:
 				var k := pop(s - 0.7)
 				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)
 				words("Twist: %s!" % main.twist, w / 2, h * 0.7 + 33 * k, 36 * k, INK, 0.5, 0)
 			elif s > 0.5: words("Get ready", w / 2, h * 0.78, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 6)))
+		"learn": lesson(w)
 		"play", "end":
 			var left: float = main.game.limit - main.game.t
 			if main.stage == "play" and left < 100: words(str(ceili(maxf(0, left))), w / 2, 44, 58 if left > 5 else 58 + 22 * fmod(left, 1), CREAM if left > 5 else Color("ff5a4d"))
@@ -240,7 +272,7 @@ func card(i: int) -> void: # along the bottom: a seat in the lobby, a score in a
 	var r = main.by_seat[i] if i < main.by_seat.size() else null
 	var cw := wide(8 if main.stage == "lounge" else main.by_seat.size())
 	if main.stage == "lounge":
-		panel(Rect2(0, 0, cw, 72), Color(Raccoon.TINTS[i].darkened(0.62), 0.92) if r else Color(INK, 0.5), 14)
+		panel(Rect2(0, 0, cw, 72), Color(Critter.TINTS[i].darkened(0.62), 0.92) if r else Color(INK, 0.5), 14)
 		if r == null:
 			words("Empty", cw / 2, 36, 19, Color(CREAM, 0.4), 0.5, 0)
 			return
@@ -251,12 +283,43 @@ func card(i: int) -> void: # along the bottom: a seat in the lobby, a score in a
 		return
 	if r == null: return
 	var gone: bool = r.out
-	var note: String = main.game.label(r)
+	var note: String = seat_note(r)
 	panel(Rect2(0, 0, cw, 60), Color(r.tint.darkened(0.6), 0.92) if not gone else Color(INK, 0.7), 14, 0)
 	panel(Rect2(0, 0, cw, 7), r.tint if not gone else r.tint.darkened(0.6), 4)
 	face(30, 35, 0.95, r, gone)
 	words(r.title + ("" if r.bot else "*"), 58, 23, 19, Color(CREAM, 0.5 if gone else 1.0), 0, 0)
 	words(note if note else "%d pts" % r.points, 58, 46, 21, Color("ff8a7a") if gone or note == "CLOCK!" else GOLD, 0, 0)
+func seat_note(r) -> String:
+	if main.stage != "learn": return main.game.label(r)
+	return "Bot" if r.bot else "Ready!" if main.ready_.has(r.seat) else "Trying it"
+func lesson(w: float) -> void: # what to do, while everybody has a go at it
+	var k := pop(main.real)
+	var mid := w / 2
+	panel(Rect2(mid - 460 * k, 16, 920 * k, 200), Color(INK, 0.9), 24, 0)
+	if k < 0.9: return
+	words(main.game.title(), mid - 432, 50, 40, GOLD, 0, 0)
+	words("Practice. Nothing counts yet", mid + 432, 50, 20, Color(CREAM, 0.7), 1, 0)
+	var y := 92
+	var n := 1
+	for line in main.game.teach():
+		draw_circle(Vector2(mid - 418, y), 14, GOLD if n == 1 else Color(CREAM, 0.9))
+		words(str(n), mid - 418, y, 19, INK, 0.5, 0)
+		words(line, mid - 392, y, 23, CREAM, 0, 0)
+		y += 32
+		n += 1
+	words(controls(), mid - 432, 194, 18, Color(CREAM, 0.7), 0, 0)
+	var b := ready_box()
+	var mine: bool = main.ready_.has(main.net.seat) if main.net.on else not main.ready_.is_empty()
+	panel(b, Color("4fd16b") if mine else GOLD, 29, 4)
+	words("Ready!" if mine else "Ready" if main.touchy else "Ready  (ENTER)" if Input.get_connected_joypads().is_empty() else "ENTER or START", b.get_center().x, b.get_center().y, 26 if main.touchy or mine else 21, INK, 0.5, 0)
+	var left := clampf(1 - main.s / main.LEARN, 0, 1)
+	draw_rect(Rect2(mid - 432, 212, 864 * left, 4), GOLD)
+func controls() -> String:
+	if main.touchy: return "Left thumb runs. Jump and Shove are on the right"
+	var keys := ["WASD run     SPACE jump     F shove", "ARROWS run     PERIOD jump     SLASH shove", "IJKL run     U jump     O shove", ""]
+	if main.net.on: return keys[0] if Input.get_connected_joypads().is_empty() else "STICK run     A jump     X shove"
+	if main.humans.size() != 1: return "Run, jump and shove with your own keys or gamepad"
+	return keys[main.humans[0]] if main.humans[0] < 4 else "STICK run     A jump     X shove"
 func help() -> void:
 	var w := size.x
 	var h := size.y

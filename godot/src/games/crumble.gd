@@ -8,6 +8,7 @@ var drop := []
 var shades := [Color("e8524f"), Color("ffb13d"), Color("5fd0c5")]
 func title(): return "Crumbly Floor"
 func how(): return "Tiles crack, then drop. Keep moving, and jump the gaps."
+func teach(): return ["Be the last one standing", "Keep moving. Red tiles are about to drop", "Jump the gaps before they get wide"]
 func build():
 	knockout = true
 	limit = 60
@@ -42,7 +43,7 @@ func tick(dt):
 		if t > 1 and r.grounded and i >= 0 and life[i] > 0:
 			var was := ceili(life[i])
 			life[i] -= dt * (4.2 + t * 0.12)
-			if life[i] <= 0: main.sound.play("crack", randf_range(0.8, 1.2))
+			if life[i] <= 0: main.sound.play("crack", Same.rnd(0.8, 1.2))
 			elif ceili(life[i]) != was: tiles.set_instance_color(i, shades[ceili(life[i]) - 1])
 	for i in life.size():
 		if life[i] <= 0 and drop[i] > -30:
@@ -53,7 +54,7 @@ func rest(r):
 	var best: Vector3 = Vector3.ZERO
 	var far := INF
 	for i in life.size():
-		var d: float = centre(i).distance_to(r.position)
+		var d: float = Same.dist(centre(i), r.position)
 		if life[i] > 0 and d < far:
 			far = d
 			best = centre(i)
@@ -67,7 +68,7 @@ func think(r, dt):
 		var best := -INF
 		for i in life.size():
 			if life[i] <= 0 or i == mine: continue
-			var d: float = centre(i).distance_to(Vector3(r.position.x, 0, r.position.z))
+			var d: float = Same.dist(centre(i), Vector3(r.position.x, 0, r.position.z))
 			if d > 5: continue
 			var good: float = life[i] - d * 1.1 + randf()
 			for o in [-1, 1, -NX, NX]:

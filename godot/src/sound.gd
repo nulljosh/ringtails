@@ -1,6 +1,8 @@
 class_name Sound extends Node
-const NAMES := ["jump", "whoosh", "bonk", "bonk2", "bonk3", "out", "pop", "ding", "tick", "boom", "splat", "creak", "alarm", "crack", "squeak", "count", "go", "win", "cheer", "oof", "yip", "fizz", "step", "music_lounge", "music_game"]
-const ALSO := {"bonk": ["bonk", "bonk2", "bonk3"]} # one of these, at random
+const NAMES := ["jump", "land", "whoosh", "bonk", "bonk2", "bonk3", "out", "pop", "ding", "tick", "boom", "splat", "creak", "alarm", "crack", "squeak", "count", "go", "win", "sad", "card", "cheer", "fizz", "step", "step2", "tap",
+	"cry_raccoon", "cry_penguin", "cry_duck", "cry_bear", "cry_cat", "cry_fox", "cry_frog", "cry_rabbit",
+	"music_lounge", "music_brawl", "music_bounce", "music_romp", "music_sneak", "music_win"]
+const ALSO := {"bonk": ["bonk", "bonk2", "bonk3"], "step": ["step", "step2"]} # one of these, at random
 var pool: Array = []
 var bank := {}
 var music := AudioStreamPlayer.new()

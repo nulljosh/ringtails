@@ -74,7 +74,7 @@ func burst(at: Vector3, c: Color, n: int) -> void:
 		if bits.size() >= MAX: bits.pop_front()
 		var d := Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * randf_range(2, 8)
 		d.y = absf(d.y) + 1.5
-		bits.append({p = at, v = d, c = c.lightened(randf() * 0.5) if i % 3 else Raccoon.TINTS.pick_random(), life = randf_range(0.5, 1.2), spin = Vector3(randf(), randf(), randf()).normalized(), a = randf() * TAU, size = randf_range(0.6, 1.6)})
+		bits.append({p = at, v = d, c = c.lightened(randf() * 0.5) if i % 3 else Critter.TINTS.pick_random(), life = randf_range(0.5, 1.2), spin = Vector3(randf(), randf(), randf()).normalized(), a = randf() * TAU, size = randf_range(0.6, 1.6)})
 func words_off() -> void: # clean start for a new shot
 	for w in words: w.node.queue_free()
 	words.clear()

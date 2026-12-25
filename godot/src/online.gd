@@ -1,9 +1,14 @@
 class_name Online extends Node
 # Online play, one person per computer or phone. Nobody sends the room: the host sends everyone the same random seed
 # and the same button presses, sixty times a second, and every device plays the same party from them.
+# Phones, computers and browsers all play together, because the sums are the same everywhere (same.gd).
+# At every new game the host says exactly how the party stands. That lets friends drop in, and puts right anybody who drifted.
 # Messages go through a small relay (site/room.js), so there's nothing to set up at home.
 const HOME := "ringtails.jaybulb.com"
 const LETTERS := "BCDFGHJKLMNPRSTVWXZ" # no vowels, so no rude words, and nothing that looks like a number
+const PLAY := 2 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
+const READY := 8 # seen enough of the practice
+const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0
 const PACK := 3 # steps in one message
 const GONE := 4 # this person left, a bot has their raccoon
@@ -14,7 +19,12 @@ var sock: WebSocketPeer
 var code := ""
 var me := 0 # our number in the room, the host is 1
 var order: Array = [] # who is in each seat, 0 once they leave
-var waiting: Array = [] # host: came in the middle of a party, in for the next one
+var waiting: Array = [] # host: came in the middle of a game, in for the next one
+var public := false # anybody may drop in
+var looking := false # asking the relay for an open party
+var tries := 0
+var astray := false # drifted from the host, back together at the next game
+var finder := HTTPRequest.new()
 var seat := -1 # ours
 var want := 0 # our presses since they were last sent: 1 jump, 2 shove
 var go := false # the host pressed ENTER
@@ -44,28 +54,30 @@ func _init(m) -> void:
 	box.text_submitted.connect(join)
 func _ready() -> void:
 	main.hud.add_child(box)
+	finder.timeout = 6
+	finder.request_completed.connect(found)
+	add_child(finder)
 	if OS.has_feature("web"): # a friend's link has the code on the end
 		var c := str(JavaScriptBridge.eval("location.hash.slice(1)"))
 		if c: join.call_deferred(c)
 
 func ready_to_go() -> bool: return sock != null and me > 0
 func line() -> String: # under the start button
+	if looking: return "Looking for a party..."
 	if sock == null: return ""
 	if me == 0: return "Joining..."
+	if public and on: return "%s. Starting in %d" % ["Just you so far" if order.size() < 2 else "%d of you" % order.size(), ceili(maxf(0, PATIENCE - main.s))]
 	if hosting: return "Party code:  %s" % code
-	if not on: return "They're in the middle of a party. You're in the next one."
-	return "You're in party %s. The host starts it." % code
+	if not on: return "They're in the middle of a game. You're in the next one"
+	return "You're in party %s. The host starts it" % code
 func link() -> String: return "https://%s/play/#%s" % [HOME, code]
 func share() -> void: # phones open their share sheet, computers copy
 	if OS.has_feature("web"):
 		var it := "const u=location.origin+'/play/#%s';" % code
-		if main.touchy: JavaScriptBridge.eval(it + "navigator.share?navigator.share({title:'Ringtails',text:'Join my raccoon party',url:u}).catch(()=>{}):navigator.clipboard.writeText(u)")
+		if main.touchy: JavaScriptBridge.eval(it + "navigator.share?navigator.share({title:'Ringtails',text:'Join my party in Ringtails',url:u}).catch(()=>{}):navigator.clipboard.writeText(u)")
 		else: JavaScriptBridge.eval(it + "navigator.clipboard.writeText(u)")
-	else: # the website runs a different build, so a link to it would only turn friends away
-		DisplayServer.clipboard_set("Join my raccoon party. Open Ringtails, tap Join a friend and type %s" % code)
-		main.hud.say("Code copied. Send it to your friends", Hud.GOLD)
-		return
-	if not main.touchy: main.hud.say("Link copied. Send it to your friends", Hud.GOLD)
+	else: DisplayServer.clipboard_set("Join my party in Ringtails. The code is %s, or play in your browser: %s" % [code, link()])
+	if not main.touchy or not web: main.hud.say("Link copied. Send it to your friends", Hud.GOLD)
 func ask() -> void:
 	if OS.has_feature("web"): # the browser's own box, so phones get a keyboard
 		var c = JavaScriptBridge.eval("prompt('Your friend\\'s four letter code')")
@@ -80,38 +92,53 @@ func never_mind() -> void:
 	box.release_focus()
 	box.visible = false
 	DisplayServer.virtual_keyboard_hide()
-func host() -> void:
+func host(open_ := false) -> void:
 	var c := ""
 	for i in 4: c += LETTERS[randi() % LETTERS.length()]
-	dial(c, true)
+	dial(c, true, open_)
+func at_home(kind: String) -> String: # where the relay is. The website uses its own address
+	var args := OS.get_cmdline_user_args()
+	var it := "wss://" + HOME
+	if args.has("--relay"): it = args[args.find("--relay") + 1]
+	elif web: it = str(JavaScriptBridge.eval("location.origin.replace(/^http/,'ws')"))
+	return it if kind == "ws" else it.replace("ws", "http")
+func quick() -> void: # play with whoever is about
+	hang_up()
+	tries = 0
+	look()
+func look() -> void:
+	looking = true
+	if finder.request("%s/find?v=%s" % [at_home("http"), version()]) != OK: found(1, 0, [], PackedByteArray())
+func found(_result: int, status: int, _headers, body: PackedByteArray) -> void:
+	if not looking: return
+	looking = false
+	var x = JSON.parse_string(body.get_string_from_utf8()) if status == 200 else null
+	if status != 200: main.hud.say("Couldn't get online", Hud.GOLD)
+	elif x is Dictionary and x.get("code"):
+		dial(str(x.code), false, true)
+	else: host(true)
 func join(to: String) -> void:
 	box.visible = false
 	var c := to.strip_edges().to_upper()
 	if c.length() == 4: dial(c, false)
 	elif c: main.hud.say("A code is four letters", Hud.GOLD)
-func dial(c: String, as_host: bool) -> void:
+func dial(c: String, as_host: bool, open_ := false) -> void:
 	hang_up()
+	public = open_
 	code = c
 	sock = WebSocketPeer.new()
 	sock.inbound_buffer_size = 1 << 20 # a phone that was put away has a lot to catch up on
 	sock.max_queued_packets = 8192
-	var at := "wss://" + HOME
-	if OS.has_feature("web"): at = str(JavaScriptBridge.eval("location.origin.replace(/^http/,'ws')"))
-	var args := OS.get_cmdline_user_args()
-	if args.has("--relay"): at = args[args.find("--relay") + 1]
-	if sock.connect_to_url("%s/room/%s?v=%s%s" % [at, c, version(), "&host=1" if as_host else ""]) != OK: lost("Couldn't get online")
-static func version() -> String: # every device has to run exactly the same game, down to the maths
-	var all := ""
-	for at in ["res://src", "res://src/games"]:
-		var names := Array(DirAccess.get_files_at(at)).filter(func(f): return f.get_extension() in ["gd", "gdc"])
-		names.sort()
-		for f in names: all += FileAccess.get_md5(at + "/" + f)
-	return all.md5_text().left(12) + ("web" if OS.has_feature("web") else (OS.get_name() + Engine.get_architecture_name()).uri_encode())
+	if sock.connect_to_url("%s/room/%s?v=%s%s%s" % [at_home("ws"), c, version(), "&host=1" if as_host else "", "&open=1" if open_ and as_host else ""]) != OK: lost("Couldn't get online")
+static func version() -> String: return "play%d" % PLAY # the same number on every kind of device
 func hang_up() -> void:
 	if sock: sock.close()
 	sock = null
 	on = false
 	hosting = false
+	public = false
+	looking = false
+	astray = false
 	me = 0
 	seat = -1
 	code = ""
@@ -134,7 +161,13 @@ func leave(why := "") -> void:
 	main.lounge()
 	if why: main.hud.say(why, Hud.GOLD)
 func lost(why: String) -> void:
-	if on: leave(why)
+	if public and not hosting and tries < 3: # that party is over or full, so find another
+		var was := on
+		tries += 1
+		if was: leave("")
+		else: hang_up()
+		look()
+	elif on: leave(why)
 	else: # never got in, so leave their own party alone
 		hang_up()
 		main.hud.say(why, Hud.GOLD)
@@ -152,7 +185,7 @@ func _process(dt: float) -> void:
 		else: take(bytes_to_var(p))
 	if sock and sock.get_ready_state() == WebSocketPeer.STATE_CLOSED:
 		var why := sock.get_close_reason()
-		if sock.get_close_code() == 4009 and not web: why = "They have a different version. Everybody needs the same app, up to date"
+		if sock.get_close_code() == 4009: why = "One of you has an older version. Update, then try again"
 		lost(why if why else "Lost the connection" if me else "Couldn't get online")
 func news(x) -> void: # from the relay
 	if not x is Dictionary: return
@@ -179,7 +212,7 @@ func take(x) -> void: # guest: from the host
 func arrived(id: int) -> void:
 	waiting.append(id)
 	if main.stage == "lounge": begin()
-	else: main.hud.say("A friend is waiting for the next party", Hud.GOLD)
+	else: main.hud.say("Somebody is joining at the next game", Hud.GOLD)
 func left(id: int) -> void:
 	waiting.erase(id)
 	heard.erase(id)
@@ -191,6 +224,17 @@ func resize(crowd: int) -> void:
 	if not hosting: return
 	main.crowd = clampi(crowd, maxi(2, order.size()), 8)
 	begin()
+func between() -> void: # a new game: whoever is waiting takes over from a bot, and everybody starts from the same page
+	flush()
+	for id in waiting:
+		var free := order.find(0)
+		if free >= 0: order[free] = id
+		elif order.size() < 8: order.append(id)
+	waiting = []
+	main.crowd = maxi(main.by_seat.size(), order.size())
+	var b := {start = randi(), crowd = main.crowd, order = order, party = main.standing()}
+	post(b)
+	open(b)
 func begin() -> void: # a fresh lobby, the same for everyone
 	flush()
 	order = (order + waiting).filter(func(id): return id != 0)
@@ -203,7 +247,7 @@ func hear(p: PackedByteArray) -> void:
 	var x = bytes_to_var(p.slice(1))
 	if not x is PackedInt32Array or x.size() != 3: return
 	var old: int = heard[int(p[0])][1] if heard.has(int(p[0])) else 0
-	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & 3]
+	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY)]
 func flush() -> void:
 	if pack.size(): post([pack[0][2], pack.map(func(x): return [x[0], x[1]])])
 	pack = []
@@ -221,8 +265,11 @@ func open(b: Dictionary) -> void:
 	main.paused = false
 	moves.fill(Vector2.ZERO)
 	seed(start)
-	main.lounge()
-	if order.size() > 1: main.sound.play("ding")
+	astray = false
+	if b.has("party"): main.carry_on(b.party)
+	else:
+		main.lounge()
+		if order.size() > 1: main.sound.play("ding")
 func step(enter: bool, ins: PackedInt32Array) -> void:
 	seed(hash([start, n]))
 	n += 1
@@ -235,11 +282,12 @@ func step(enter: bool, ins: PackedInt32Array) -> void:
 			r.device = -1
 		if presses & 1: r.want_jump = 0.13
 		if presses & 2: r.want_shove = true
+		if presses & READY: main.set_ready(i)
 	if enter: main.advance()
 	main.tick(STEP)
 	if n % 60 == 0 and OS.has_feature("web"): JavaScriptBridge.eval("(window.ringtails=window.ringtails||[]).push('%d %d %s %s');ringtails.length>400&&ringtails.shift()" % [start, n, main.stage, check()])
 func check() -> int: # the same number on every computer, or they have drifted apart
-	return hash([main.stage, main.s, main.by_seat.map(func(r): return r.position)])
+	return hash([main.stage, main.s, main.by_seat.map(func(r): return [r.position, r.vel, r.score, r.points])])
 func mine() -> Vector2i: # any keys, thumb or gamepad will do
 	var v := Vector2.ZERO
 	for d in [0, 1, 2, main.TOUCH] + Input.get_connected_joypads().map(func(j): return main.PADS + j):
@@ -270,6 +318,8 @@ func lead() -> void:
 		step(enter, ins)
 		if pack.size() >= PACK: flush()
 		if was != "lounge" and main.stage == "lounge": begin()
+		elif was != "card" and main.stage == "card": between()
+		if public and ((main.stage == "lounge" and main.s > PATIENCE) or (main.stage == "podium" and main.s > 9)): go = true
 func follow(dt: float) -> void:
 	var due := 0
 	while spare >= STEP:
@@ -285,9 +335,9 @@ func follow(dt: float) -> void:
 			open(x)
 			continue
 		due -= 1
-		if x[2] != null and x[2] != check():
-			leave("Lost step with the host. Join again")
-			return
+		if x[2] != null and not astray and x[2] != check():
+			astray = true # carry on, close enough, until the host next says how things stand
+			print("ONLINE out of step at %d" % n)
 		if not x[1] is PackedInt32Array or x[1].size() < order.size() * 3: return
 		step(x[0], x[1])
 	var move := mine()

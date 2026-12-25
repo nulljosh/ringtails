@@ -1,6 +1,8 @@
 extends Node3D
 # Runs the party: lobby, title card, countdown, game, scores, podium.
 const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint", "doughnut", "hide"]
+const TUNES := {rumble = "music_brawl", alarm = "music_brawl", doughnut = "music_brawl", crumble = "music_bounce", spin = "music_bounce", snacks = "music_romp", paint = "music_romp", lights = "music_sneak", hide = "music_sneak"}
+const LEARN := 20.0 # the longest a practice lasts
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
 const TOUCH := 3 # one player on a phone's screen
 const NOBODY := 1 << 40 # no finger. Not -1: iPhones number fingers how they like, below zero too
@@ -25,6 +27,7 @@ var real := 0.0
 var game
 var players: Array = [] # best first once scored
 var by_seat: Array = []
+var ready_ := {} # who has seen enough of the practice, by seat
 var winners: Array = []
 var gains := {}
 var before := {} # rank before the last game
@@ -131,7 +134,7 @@ func crew(seats: int) -> void: # raccoons for the lobby, people first
 	for r in by_seat: r.free()
 	by_seat = []
 	for i in seats:
-		var r := Raccoon.new(i)
+		var r := Critter.new(i)
 		if i < humans.size():
 			r.bot = false
 			r.device = humans[i]
@@ -171,6 +174,10 @@ func press(d: int, jump: bool, shove: bool) -> void:
 		if r.device == d:
 			if jump: r.want_jump = 0.13
 			if shove: r.want_shove = true
+func set_ready(seat: int) -> void:
+	if stage != "learn" or ready_.has(seat): return
+	ready_[seat] = true
+	sound.play("ding", 1.0 + ready_.size() * 0.08)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: # or a held key sticks
 		down.clear()
@@ -201,12 +208,16 @@ func finger(i: int, at: Vector2) -> void:
 		"card", "podium":
 			onward()
 			return
+		"learn":
+			if hud.ready_box().grow(16).has_point(at):
+				onward()
+				return
 		"scores":
 			if s > 1.8: onward() # not by accident, still mashing
 			return
 		"lounge":
 			var seat: int = hud.seat_at(at)
-			if hud.start_box().grow(24).has_point(at):
+			if hud.start_box().grow(6).has_point(at) and not net.looking:
 				if not net.on: join(TOUCH)
 				onward()
 				return
@@ -228,7 +239,7 @@ func finger(i: int, at: Vector2) -> void:
 		thumb_at = at
 		if stage == "lounge" and not net.on: join(TOUCH)
 func quit() -> void:
-	if net.on: net.leave()
+	if net.sock or net.looking: net.leave()
 	else: lounge()
 func _input(e: InputEvent) -> void:
 	if net.box.visible: # typing an address
@@ -250,6 +261,7 @@ func _input(e: InputEvent) -> void:
 				if paused: quit()
 			KEY_MINUS: if stage == "lounge": resize(crowd - 1)
 			KEY_EQUAL: if stage == "lounge": resize(crowd + 1)
+			KEY_P: if stage == "lounge" and net.sock == null and not net.looking: net.quick()
 			KEY_H:
 				if stage == "lounge" and net.sock == null: net.host()
 				elif net.hosting: net.share()
@@ -274,7 +286,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventJoypadButton and e.pressed:
 		if e.button_index == JOY_BUTTON_START:
 			if stage == "lounge" and not net.on: join(PADS + e.device) # or START alone would seat you at the keyboard
-			if stage in ["count", "play", "end"]: paused = not paused
+			if stage in ["count", "play", "end"] or (stage == "learn" and paused): paused = not paused
 			else: onward()
 		elif e.button_index == JOY_BUTTON_BACK:
 			if paused: quit()
@@ -283,6 +295,9 @@ func _input(e: InputEvent) -> void:
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false
+	elif stage == "learn":
+		if net.on: net.want |= Online.READY
+		else: for r in by_seat: set_ready(r.seat) # one screen, one answer
 	elif net.on: net.go = true # goes out with the host's next step, a guest's is ignored
 	else: advance()
 func resize(n: int) -> void:
@@ -292,7 +307,7 @@ func advance() -> void:
 	if stage == "lounge":
 		if humans.is_empty(): join(0) # nobody wants to watch bots by accident
 		party()
-	elif stage == "card" and s > 0.5: enter("count")
+	elif stage == "card" and s > 0.5: enter("learn")
 	elif stage == "scores" and s > 1: after_scores()
 	elif stage == "podium" and s > 2: lounge()
 func steer(r) -> void:
@@ -314,6 +329,9 @@ func stick(device: int) -> Vector2:
 
 # MARK: the party
 func enter(x: String) -> void:
+	if x == "learn":
+		ready_ = {}
+		game.practice = true
 	stage = x
 	s = 0
 	real = 0
@@ -367,10 +385,32 @@ func next() -> void:
 	bag_name = bag.pop_back()
 	var odd: Array = TWISTS.keys().filter(func(x): return not TWISTS[x].has(bag_name) and x != twist)
 	twisted(odd.pick_random() if round_no > 1 and randf() < 0.5 else "")
+	show_game()
+func standing() -> Dictionary: # everything another device needs to be exactly here
+	return {no = round_no, rounds = rounds, bag = bag, game = bag_name, twist = twist, points = by_seat.map(func(r): return r.points)}
+func carry_on(p: Dictionary) -> void:
+	crew(crowd)
+	var pts: Array = p.points
+	for i in by_seat.size():
+		by_seat[i].points = pts[i] if i < pts.size() else 0
+		if i < net.order.size() and net.order[i] == 0:
+			by_seat[i].bot = true
+			by_seat[i].device = -1
+	round_no = p.no
+	rounds = p.rounds
+	bag = p.bag.duplicate()
+	bag_name = p.game
+	before = {}
+	gains = {}
+	winners = []
+	twisted(p.twist)
+	show_game()
+	enter("card")
+func show_game() -> void:
 	open(bag_name)
-	sound.tune("music_game", 1.12 if round_no == rounds else 1.0)
+	sound.tune(TUNES[bag_name], 1.1 if round_no == rounds else 1.0)
 	sound.play("whoosh", 0.6)
-	sound.play("yip", randf_range(0.9, 1.2))
+	sound.play("card")
 	enter("card")
 func placed() -> Array:
 	var p := by_seat.duplicate()
@@ -414,7 +454,7 @@ func after_scores() -> void:
 	open("podium")
 	sound.play("win")
 	sound.play("cheer")
-	sound.tune("music_lounge", 1.1)
+	sound.tune("music_win")
 	enter("podium")
 func freeze(secs: float) -> void: held = maxf(held, secs)
 func slowly(secs: float) -> void:
@@ -440,7 +480,7 @@ func tick(dt: float) -> void:
 		dreamy -= dt
 		d *= 0.3
 	match stage:
-		"lounge", "play", "podium":
+		"lounge", "learn", "play", "podium":
 			if stage != "podium":
 				for r in players:
 					if r.out: continue
@@ -449,17 +489,18 @@ func tick(dt: float) -> void:
 						game.eye_can(r, d)
 					else: steer(r)
 			game.t += d
+			if stage == "play" and game.limit - game.t < 10: sound.tune(sound.song, 1.12) # hurry up
 			game.tick(d)
 			game.physics(d)
 			if stage == "play" and game.over:
 				award()
 				for r in winners: r.cheer = true
-				sound.play("win")
+				sound.play("sad" if winners.all(func(r): return r.bot) and not humans.is_empty() else "win")
 				sound.play("cheer")
 				note()
 				slow = 0.3
 				enter("end")
-		"card": if s > 3.4: enter("count")
+		"card": if s > 2.2: enter("learn")
 		"count":
 			if int((s - dt) / 0.7) != int(s / 0.7) or s == dt: sound.play("count")
 			if s >= 2.1:
@@ -474,11 +515,14 @@ func tick(dt: float) -> void:
 				r.step(d, game)
 				if winners.has(r) and game.floor_at(r.position) < -50: # won in mid-air: bring them home
 					r.vel = Vector3.ZERO
-					r.position = r.position.move_toward(game.rest(r) + Vector3(0, 0.6, 0), dt * 12)
+					r.position = Same.toward(r.position, game.rest(r) + Vector3(0, 0.6, 0), dt * 12)
 					r.position.y = maxf(r.position.y, 0.3)
 			if winners.size() and randf() < dt * 5: fx.burst(winners[0].position + Vector3(randf_range(-2, 2), 3, 0), winners[0].tint, 20)
 			if s > 2.6: enter("scores")
 		"scores": if s > 5 and not film: after_scores()
+	if stage == "learn" and (s > LEARN or by_seat.all(func(r): return r.bot or ready_.has(r.seat)) and s > (0.6 if by_seat.any(func(r): return not r.bot) else 5.0)):
+		open(bag_name) # everybody back to their places, and this one counts
+		enter("count")
 	for r in by_seat: r.animate(d, game)
 	fx.tick(d)
 	fx.mop(game)
@@ -505,10 +549,10 @@ func aim(dt: float) -> void:
 	var to: Vector3 = near + Vector3(0, 1.6, 0) if stage == "end" else game.look + near * 0.22
 	gaze = gaze.lerp(to, minf(1, dt * (5 if stage == "end" else 2)))
 	var seat: Vector3 = game.view * (0.62 if stage == "end" else 1.1 if touchy and stage != "lounge" else 1.0)
-	if stage in ["card", "count"]: seat = seat.rotated(Vector3.UP, (1 - minf(1, (s if stage == "card" else 9.0) / 3.4)) * 0.5)
+	if stage == "card": seat = seat.rotated(Vector3.UP, (1 - minf(1, s / 2.2)) * 0.5)
 	cam.position = cam.position.lerp(gaze + seat, minf(1, dt * 4)) if fade <= 0.6 else gaze + seat
 	cam.look_at(gaze)
-	cam.v_offset = -0.9 if touchy and stage != "lounge" else 0.0 # up a bit, clear of the thumbs
+	cam.v_offset = 1.5 if stage == "learn" else -0.9 if touchy and stage != "lounge" else 0.0 # below the lesson, or above the thumbs
 	var j := trauma * trauma * 0.45
 	cam.position += Vector3(sin(real * 71), sin(real * 83), 0) * j
 	light.light_energy = lerpf(light.light_energy, 0.95 * glow, minf(1, dt * 10))

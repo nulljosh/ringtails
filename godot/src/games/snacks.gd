@@ -8,6 +8,7 @@ var exit := Node3D.new()
 var arrow := Node3D.new()
 func title(): return "Snack Grab"
 func how(): return "Grab snacks, run them to the glowing window. Shove thieves to spill theirs."
+func teach(): return ["Bank the most snacks", "Walk into snacks, then run to the green window", "Shove a thief and they drop the lot"]
 func build():
 	fizzy = true
 	limit = 40
@@ -35,9 +36,9 @@ func drop(from = null):
 	var n := Node3D.new()
 	add_child(n)
 	snack(n, Vector3.ZERO, loose.size())
-	n.position = Vector3(randf_range(-8, 8), randf_range(7, 11), randf_range(-5, 5)) if from == null else from
+	n.position = Vector3(Same.rnd(-8, 8), Same.rnd(7, 11), Same.rnd(-5, 5)) if from == null else from
 	made += 1
-	loose.append({node = n, id = made, v = Vector3.ZERO if from == null else Vector3(randf_range(-4, 4), 7, randf_range(-4, 4)), wait = 0.0 if from == null else 0.6})
+	loose.append({node = n, id = made, v = Vector3.ZERO if from == null else Vector3(Same.rnd(-4, 4), 7, Same.rnd(-4, 4)), wait = 0.0 if from == null else 0.6})
 func snack(n: Node3D, p: Vector3, k: int):
 	match k % 3:
 		0: Kit.ball(n, p, Vector3(0.28, 0.12, 0.28), Kit.mat(Color("c9863f"), 0, true))
@@ -57,8 +58,8 @@ func tick(dt):
 		exit.position = spots[s]
 		main.sound.play("ding")
 		main.hud.say("New window!", Color("8effa0"))
-	exit.rotation.y = lerp_angle(exit.rotation.y, [0.0, -PI / 2, PI / 2][spot], minf(1, dt * 12))
-	arrow.position = exit.position + Vector3(0, 4.3 + absf(sin(t * 5)) * 0.6, 0)
+	exit.rotation.y = Same.turn(exit.rotation.y, [0.0, -PI / 2, PI / 2][spot], minf(1, dt * 12))
+	arrow.position = exit.position + Vector3(0, 4.3 + absf(Same.sine(t * 5)) * 0.6, 0)
 	arrow.rotation.y += dt * 3
 	for i in range(loose.size() - 1, -1, -1):
 		var l: Dictionary = loose[i]
@@ -72,7 +73,7 @@ func tick(dt):
 		l.node.position = keep_in(l.node.position, null)
 		if l.wait > 0 or l.node.position.y > 1.6: continue
 		for r in players:
-			if r.stun <= 0 and carried(r) < 5 and l.node.position.distance_to(r.position + Vector3(0, 0.5, 0)) < 0.95:
+			if r.stun <= 0 and carried(r) < 5 and Same.dist(l.node.position, r.position + Vector3(0, 0.5, 0)) < 0.95:
 				r.brain.load = carried(r) + 1
 				l.node.queue_free()
 				loose.remove_at(i)
@@ -81,7 +82,7 @@ func tick(dt):
 				main.sound.play("pop", 0.9 + carried(r) * 0.12)
 				break
 	for r in players:
-		if carried(r) > 0 and Vector2(r.position.x - exit.position.x, r.position.z - exit.position.z).length() < 1.7:
+		if carried(r) > 0 and Same.size(Vector2(r.position.x - exit.position.x, r.position.z - exit.position.z)) < 1.7:
 			r.score += carried(r)
 			main.fx.text("+%d" % carried(r), r.position + Vector3(0, 2.4, 0), r.tint)
 			main.fx.burst(r.position + Vector3(0, 1.5, 0), Color("8effa0"), 14)
@@ -100,7 +101,7 @@ func think(r, dt):
 	if not b.has("greed"): b.greed = randi_range(2, 5)
 	var rich = null
 	for o in players:
-		if o != r and carried(o) >= 2 and o.position.distance_to(r.position) < 2.6: rich = o
+		if o != r and carried(o) >= 2 and Same.dist(o.position, r.position) < 2.6: rich = o
 	if carried(r) >= b.greed or (carried(r) > 0 and limit - t < 4): go(r, exit.position)
 	elif rich and carried(r) < 2:
 		go(r, rich.position)
@@ -109,7 +110,7 @@ func think(r, dt):
 		var best = null
 		var far := INF
 		for l in loose:
-			var d: float = Vector2(l.node.position.x - r.position.x, l.node.position.z - r.position.z).length() + maxf(0, l.node.position.y - 1) * 0.6 + (l.id + r.seat) % 5 * 0.4
+			var d: float = Same.size(Vector2(l.node.position.x - r.position.x, l.node.position.z - r.position.z)) + maxf(0, l.node.position.y - 1) * 0.6 + (l.id + r.seat) % 5 * 0.4
 			if d < far:
 				far = d
 				best = l

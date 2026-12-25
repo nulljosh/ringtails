@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Makes every sound and both tunes from scratch. Needs ffmpeg. Run: python3 tools/audio.py"""
+"""Makes the sound effects and the animals' voices from scratch. Needs ffmpeg. Run: python3 tools/audio.py [folder]
+The tunes and fanfares come from music.py."""
 import array, math, os, random, subprocess, sys, tempfile
 R = 44100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 random.seed(3)
 sin, pi = math.sin, math.pi
 
@@ -68,91 +69,49 @@ def bonk(f): # hollow head, soft paw, a bit of spring
     return room(mix((0, tone(0.18, f, f * 0.55, 20, (1, 0.5, 0.25, 0.1))), (0, gain(0.9, tone(0.16, 120, 48, 16, (1, 0.2)))), (0, gain(0.5, hiss(0.03, 3200, 1500, 2, 60, 0.001))), (0.03, gain(0.3, boing(f * 0.8, 0.3)))), 0.16, 0.35)
 def drip(at, f): return (at, gain(0.35, tone(0.07, f, f * 2.4, 34, (1, 0.2))))
 
-save("jump", mix((0, gain(0.8, tone(0.17, 240, 620, 11, (1, 0.35, 0.1)))), (0, gain(0.25, hiss(0.12, 700, 2200, 2, 18)))))
-save("whoosh", room(hiss(0.32, 500, 2600, 2.2, 7, 0.07), 0.1, 0.3))
-for name, f in (("bonk", 340), ("bonk2", 285), ("bonk3", 410)): save(name, bonk(f))
-save("oof", voice(0.3, [300, 250, 170], [OO, UH, OO], 4, 0.12))
-save("yip", mix((0, voice(0.16, [420, 760, 700], [UH, EE, EE], 3)), (0.17, voice(0.2, [520, 900, 560], [UH, EE, UH], 4))))
+def wobble(s, hz, deep=0.7): # a flutter in the throat
+    return [x * (1 - deep + deep * (0.5 + 0.5 * sin(2 * pi * hz * i / R))) for i, x in enumerate(s)]
+def warm(s, k=1.6): return [math.tanh(x * k) for x in s] # louder without clipping
+def after(*parts, gap=0.0): # one after the other
+    out = []; t = 0.0
+    for s in parts: out.append((t, s)); t += len(s) / R + gap
+    return mix(*out)
+AA, NN, ER = (700, 1750, 2600), (420, 1500, 2500), (500, 1000, 1700)
+
+# Things that happen
+save("jump", room(mix((0, gain(0.8, tone(0.19, 230, 660, 10, (1, 0.4, 0.15, 0.05)))), (0, gain(0.35, hiss(0.14, 600, 2600, 2, 16))), (0, gain(0.5, tone(0.05, 160, 90, 50)))), 0.08, 0.25))
+save("land", mix((0, tone(0.09, 150, 62, 36, (1, 0.4))), (0, gain(0.45, hiss(0.06, 1000, 350, 2, 45, 0.001)))))
+save("whoosh", room(mix((0, hiss(0.3, 450, 3000, 2.4, 7, 0.06)), (0.02, gain(0.4, hiss(0.24, 1400, 5200, 3, 10, 0.08)))), 0.1, 0.3))
+def smack(f): # a soft paw on a hollow head: slap, knock, thump, and a spring wobbling off
+    return room(warm(mix((0, gain(0.9, hiss(0.018, 5200, 2200, 1.6, 90, 0.0005))), (0.004, gain(1.1, tone(0.2, f, f * 0.52, 18, (1, 0.55, 0.3, 0.14)))), (0, gain(1.3, tone(0.2, 150, 44, 13, (1, 0.3)))), (0.05, gain(0.34, boing(f * 0.7, 0.36))))), 0.15, 0.35)
+for name, f in (("bonk", 330), ("bonk2", 270), ("bonk3", 405)): save(name, smack(f))
 save("out", room(mix((0, voice(0.85, [560, 640, 420, 190], [AH, AH, OO, OO], 1.2)), (0, gain(0.25, tone(0.85, 1100, 160, 1.6, (1, 0.2))))), 0.25, 0.6))
-save("pop", mix((0, tone(0.09, 380, 1150, 26, (1, 0.25))), (0, gain(0.4, hiss(0.02, 2500, 4000, 2, 80, 0.001)))))
-save("ding", room(mix(*[(at, tone(0.6, f, decay=d, harm=(1, 0, 0.3, 0, 0.12))) for at, f, d in ((0, 1175, 9), (0.075, 1568, 7), (0.075, 3136, 14))]), 0.2, 0.5))
+save("pop", mix((0, tone(0.1, 340, 1250, 24, (1, 0.3, 0.1))), (0, gain(0.5, hiss(0.02, 2500, 4500, 2, 80, 0.001))), (0.06, gain(0.35, tone(0.06, 900, 1900, 40)))))
 save("tick", mix((0, tone(0.035, 2100, 1700, 90, (1, 0.4))), (0, gain(0.6, hiss(0.02, 4000, 3000, 4, 120, 0.001)))))
 save("boom", room(mix((0, gain(1.3, tone(1.1, 110, 30, 3.6, (1, 0.35)))), (0, gain(0.9, hiss(0.9, 2600, 120, 1.2, 5, 0.001))), *[(0.12 + i * 0.045 + random.random() * 0.03, gain(0.22, hiss(0.05, 1500 + random.random() * 2500, 900, 5, 50, 0.001))) for i in range(12)]), 0.28, 0.9))
-save("splat", room(mix((0, gain(0.9, hiss(0.24, 2400, 260, 3, 13, 0.001))), (0, gain(0.8, tone(0.18, 210, 60, 16, (1, 0.4)))), (0.05, gain(0.5, hiss(0.2, 900, 350, 6, 14))), drip(0.16, 480), drip(0.23, 620), drip(0.33, 410)), 0.14, 0.35))
+save("splat", room(warm(mix((0, gain(1.0, hiss(0.2, 3000, 240, 3, 14, 0.0008))), (0, gain(0.9, tone(0.2, 230, 52, 15, (1, 0.45)))), (0.045, gain(0.6, hiss(0.24, 1000, 300, 7, 11))), (0.09, gain(0.35, hiss(0.16, 700, 1500, 9, 14))), drip(0.17, 470), drip(0.22, 640), drip(0.29, 540), drip(0.38, 400))), 0.14, 0.35))
 save("fizz", mix((0, [x * (0.25 + 0.75 * i / (1.1 * R)) for i, x in enumerate(hiss(1.1, 2600, 6500, 1.6, 0, 0.03))]), *[(random.random() * 1.0, gain(0.2, tone(0.04, 900 + random.random() * 1500, 2600, 50))) for _ in range(40)], (0, gain(0.5, tone(0.05, 1800, 700, 60, (1, 0.6), 0.5)))))
 save("step", mix((0, tone(0.05, 170, 90, 60, (1, 0.3))), (0, gain(0.5, hiss(0.035, 900, 500, 2, 70, 0.001)))))
+save("step2", mix((0, tone(0.05, 145, 80, 58, (1, 0.35))), (0, gain(0.45, hiss(0.04, 760, 420, 2, 64, 0.001)))))
 save("creak", room(mix(*[(i * 0.03 + 0.0006 * i * i, tone(0.035, 210 + i * 17, 250 + i * 17, 45, (1, 0.8, 0.7, 0.5, 0.3), 0.1)) for i in range(15)]), 0.2, 0.5))
 save("alarm", room(mix(*[(i * 0.045, tone(0.05, 1950 if i % 2 else 1650, decay=16, harm=(1, 0.2, 0.5, 0.1, 0.25))) for i in range(13)]), 0.14, 0.4))
 save("crack", mix((0, hiss(0.05, 4200, 1500, 3, 45, 0.001)), (0.03, gain(0.8, hiss(0.07, 1800, 700, 4, 35, 0.001))), (0.02, tone(0.12, 420, 130, 28, (1, 0.5), 0.3)), (0.1, gain(0.4, hiss(0.06, 2600, 900, 4, 50, 0.001)))))
 save("squeak", mix((0, tone(0.11, 850, 1900, 7, (1, 0.45, 0.2))), (0.12, tone(0.16, 1750, 950, 9, (1, 0.45, 0.2)))))
-save("count", room(mix((0, tone(0.2, 523, decay=13, harm=(1, 0.5, 0.3))), (0, gain(0.6, tone(0.1, 180, 90, 28)))), 0.2, 0.4))
-def brass(f, d): # three horns, none quite in tune, opening up as they blow
-    n = int(d * R); out = [0.0] * n
-    for off in (0.996, 1.0, 1.005):
-        for k in range(1, 9):
-            w = 2 * pi * f * off * k / R; bite = 26 / k
-            for i in range(n): out[i] += sin(w * i) / k * (1 - math.exp(-bite * i / R)) 
-    return [x * min(1, i / (0.012 * R)) * min(1, (n - i) / (0.06 * R)) * (0.55 + 0.45 * math.exp(-5 * i / R)) for i, x in enumerate(out)]
+save("tap", mix((0, tone(0.05, 620, 480, 60, (1, 0.3))), (0, gain(0.3, hiss(0.012, 3000, 2000, 2, 150, 0.0005)))))
 def crash(d=1.2): return gain(0.6, hiss(d, 6500, 4200, 0.8, 4, 0.001))
-save("go", room(mix(*[(0, brass(f, 0.5)) for f in (294, 370, 440, 587)], (0, crash(0.8)), (0, tone(0.25, 130, 45, 12))), 0.2, 0.6))
-save("win", room(mix(*[(at, brass(f, d)) for at, d, fs in [(0, .14, (294, 370)), (.15, .14, (370, 440)), (.3, .14, (440, 587)), (.45, .22, (587, 740)), (.75, .75, (294, 440, 587, 740, 880))] for f in fs], (0.75, crash()), (0.75, tone(0.3, 130, 45, 10))), 0.24, 0.8))
 crowd = []
 for i in range(11):
     f = random.uniform(230, 520); crowd.append((random.random() * 0.14, voice(random.uniform(0.9, 1.4), [f * 0.8, f * 1.25, f * 1.2, f * 0.85], [UH, AH, AH, EE], 0.7, 0.1)))
 crowd += [(0.1 + random.random() * 1.35, gain(0.9, hiss(0.03, random.uniform(1100, 2400), 900, 3, 70, 0.001))) for _ in range(75)]
 save("cheer", room(mix(*crowd), 0.25, 0.7))
 
-def hz(n): return 440 * 2 ** ((n - 69) / 12)
-def song(name, bpm, chords, tune, swing, band): # band: the bars where the horns join in
-    beat = 60 / bpm; total = int(len(chords) * 4 * beat * R); L = [0.0] * total; Rt = [0.0] * total; cache = {}
-    def put(b, key, vol, make, pan=0.0):
-        half = b * 2 % 1 == 0 and b % 1 != 0
-        o = int((b + (swing if half else 0)) * beat * R); s = cache.get(key) or cache.setdefault(key, make())
-        l = vol * (1 - max(0, pan)); r = vol * (1 + min(0, pan))
-        for i, x in enumerate(s): k = (o + i) % total; L[k] += x * l; Rt[k] += x * r  # tails wrap round, so the loop has no seam
-    def pluck(n): return mix((0, tone(0.3, hz(n), decay=14, harm=(1, 0.45, 0.3, 0.15, 0.08))), (0, gain(0.15, hiss(0.015, 3500, 2500, 2, 120, 0.001))))
-    def bass(n): return mix((0, tone(0.46, hz(n) * 0.985, hz(n), 4.5, (1, 0.7, 0.35, 0.18, 0.08))), (0, gain(0.35, hiss(0.03, 1400, 500, 2, 80, 0.001))))
-    def reed(n, d): # clarinet, with breath and a wobble once it settles
-        m = int(d * R); p = 0.0; out = []; low = 0.0
-        for i in range(m):
-            t = i / R; p += 2 * pi * hz(n) * (1 - 0.03 * math.exp(-45 * t)) * (1 + 0.006 * sin(2 * pi * 5.6 * t) * min(1, t * 4)) / R; low += (random.uniform(-1, 1) - low) * 0.3
-            out.append((sin(p) + 0.06 * sin(2 * p) + 0.42 * sin(3 * p) + 0.2 * sin(5 * p) + 0.09 * sin(7 * p) + low * 0.09) * min(1, t / 0.018) * min(1, (m - i) / (0.03 * R)) * math.exp(-1.3 * t))
-        return out
-    snap = lambda: mix((0, hiss(0.12, 1500, 1100, 3, 28, 0.001)), (0.011, hiss(0.1, 1900, 1300, 3, 32, 0.001)))
-    for bar, (root, kind) in enumerate(chords):
-        b = bar * 4; third = 3 if kind == "m" else 4
-        for k, step in enumerate([0, third, 7, 9 if kind == "m" else 10]): put(b + k, ("b", root + step), 0.8, lambda n=root + step: bass(n))
-        for k in range(4):
-            for j, n in enumerate((12, 12 + third, 19, 22)): put(b + k + 0.5, ("p", root + n + 12), 0.16, lambda n=root + n + 12: pluck(n), -0.55 + j * 0.1)
-            put(b + k, "ride", 0.16, lambda: hiss(0.22, 6800, 6200, 3, 16, 0.001), 0.5)
-            if k % 2: put(b + k + 0.5, "ride2", 0.1, lambda: hiss(0.12, 6900, 6500, 3, 28, 0.001), 0.5)
-            if k % 2 == 0: put(b + k, "kick", 0.85, lambda: tone(0.22, 135, 44, 14, (1, 0.15)))
-            else: put(b + k, "snap", 0.5, snap, 0.15)
-        if bar % 4 == 3:
-            for i, k in enumerate((3.0, 3.25, 3.5, 3.75)): put(b + k, "tom%d" % i, 0.42, lambda i=i: tone(0.16, 260 - i * 38, 120 - i * 14, 18, (1, 0.3), 0.15), -0.5 + i * 0.33)
-        if bar % 8 == 0: put(b, "crash", 0.16, crash, -0.4)
-        if bar in band:
-            for k in ((0, 1.5) if bar % 2 == 0 else (0.5, 2.5)):
-                for j, n in enumerate((24, 24 + third, 31, 36)): put(b + k, ("h", root + n), 0.075, lambda n=root + n: brass(hz(n), 0.16), 0.45 - j * 0.12)
-    for b, n, d in tune: put(b, ("r", n, d), 0.36, lambda n=n, d=d: reed(n, d * beat * 0.95), -0.1)
-    def wrap(s, seed): # the room's tail goes back to the start, for the same reason
-        out = room(s, 0.07, 0.5, seed)
-        for i, x in enumerate(out[total:]): out[i] += x
-        return out[:total]
-    save(name, wrap(L, 0), wrap(Rt, 1.9))
-def line(start, notes):
-    out = []; b = start
-    for n, d in notes:
-        if n: out.append((b, n, d))
-        b += d
-    return out
-D, G, A, Bb, C, F = 38, 43, 45, 46, 36, 41
-sly = [(74, .5), (0, .5), (74, .5), (77, .5), (76, .5), (74, .5), (69, 1), (0, .5), (70, .5), (69, .5), (67, .5), (65, .5), (67, .5), (69, 1)]
-answer = [(0, .5), (62, .5), (65, .5), (69, .5), (74, 1), (72, .5), (70, .5), (69, .5), (67, .5), (65, .5), (64, .5), (62, 1.5), (0, .5)]
-high = [(81, .5), (0, .5), (81, .5), (79, .5), (77, 1), (74, 1), (77, .5), (76, .5), (74, .5), (73, .5), (74, 1.5), (0, .5)]
-song("music_lounge", 126, [(D, "m"), (D, "m"), (G, "m"), (A, "7"), (D, "m"), (Bb, "7"), (A, "7"), (D, "m"), (G, "m"), (G, "m"), (D, "m"), (D, "m"), (Bb, "7"), (A, "7"), (D, "m"), (A, "7")],
-     line(0, sly) + line(8, answer) + line(16, sly) + line(24, high) + line(40, answer) + line(48, high) + line(56, sly), 0.14, {4, 5, 6, 7, 10, 11, 14, 15})
-run = [(74, .5), (77, .5), (81, .5), (77, .5), (74, .5), (77, .5), (81, 1), (79, .5), (77, .5), (76, .5), (74, .5), (76, .5), (73, .5), (69, 1)]
-stab = [(86, .5), (0, .5), (86, .5), (0, .5), (84, .5), (82, .5), (81, 1), (82, .5), (81, .5), (79, .5), (77, .5), (76, 1), (81, 1)]
-song("music_game", 164, [(D, "m"), (A, "7"), (Bb, "7"), (A, "7"), (D, "m"), (C, "7"), (F, "7"), (A, "7"), (G, "m"), (D, "m"), (G, "m"), (A, "7"), (D, "m"), (Bb, "7"), (A, "7"), (D, "m")],
-     line(0, run) + line(8, stab) + line(16, run) + line(24, run) + line(32, stab) + line(40, answer) + line(48, run) + line(56, high), 0.06, {2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})
+# What each animal says when somebody shoves it
+def call(name, s, wet=0.12): save("cry_" + name, room(warm(s, 1.3), wet, 0.3))
+call("raccoon", after(*[voice(0.055, [520 + i * 60, 760 + i * 50, 600], [UH, EE, UH], 5, 0.1) for i in range(5)], gap=0.022))
+call("penguin", wobble(voice(0.42, [250, 340, 330, 215], [OO, AH, AH, OO], 1.6, 0.12), 38, 0.45))
+call("duck", after(voice(0.15, [250, 235, 190], [NN, AA, AA], 4, 0.16), voice(0.2, [245, 225, 165], [NN, AA, NN], 5, 0.18), gap=0.045), 0.08)
+call("bear", wobble(mix((0, voice(0.5, [96, 120, 82, 60], [OO, AH, ER, OO], 1.8, 0.3)), (0, gain(0.5, tone(0.45, 70, 44, 5, (1, 0.6, 0.3))))), 27, 0.5))
+call("cat", voice(0.52, [430, 690, 640, 390], [NN, EE, AH, OO], 1.5, 0.05), 0.16)
+call("fox", after(voice(0.13, [640, 1050, 720], [UH, EE, AA], 5, 0.14), voice(0.17, [600, 940, 480], [UH, AA, UH], 5, 0.16), gap=0.05))
+call("frog", after(wobble(voice(0.16, [150, 165], [OO, ER], 1.5, 0.08), 58, 0.95), wobble(voice(0.24, [175, 240, 225], [ER, AH, AA], 2.2, 0.08), 52, 0.95), gap=0.03), 0.18)
+call("rabbit", mix((0, tone(0.1, 1150, 2150, 6, (1, 0.5, 0.22, 0.1))), (0.1, tone(0.15, 2050, 1180, 8, (1, 0.5, 0.22, 0.1))), (0, gain(0.18, hiss(0.24, 3000, 2200, 3, 9)))), 0.08)

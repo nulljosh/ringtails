@@ -15,6 +15,7 @@ var pots := [] # the puddles in between
 var pot_hue := []
 func title(): return "Paint and Hide"
 func how(): return "Run through a puddle, then hide on a rug that matches. Shoves spread your paint."
+func teach(): return ["Be hidden every time the light comes on", "Run through a puddle to get painted", "Then stand on a rug of the same colour"]
 func build():
 	clean = true
 	limit = 34 # the last look ends just before this
@@ -38,17 +39,17 @@ func keep_in(p, _r): return Vector3(clampf(p.x, -8.1, 8.1), p.y, clampf(p.z, -5.
 func mix(): # new colours everywhere
 	hue.shuffle()
 	pot_hue.shuffle()
-	for i in rugs.size(): rugs[i].material_override = Kit.mat(Raccoon.TINTS[hue[i]])
-	for i in pots.size(): pots[i].material_override = Kit.mat(Raccoon.TINTS[pot_hue[i]], 0.3)
+	for i in rugs.size(): rugs[i].material_override = Kit.mat(Critter.TINTS[hue[i]])
+	for i in pots.size(): pots[i].material_override = Kit.mat(Critter.TINTS[pot_hue[i]], 0.3)
 func wash(r):
-	r.brain = {coat = -1, lag = randf_range(0.1, 1.2) + (1 - r.skill) * 2}
+	r.brain = {coat = -1, lag = Same.rnd(0.1, 1.2) + (1 - r.skill) * 2}
 	r.paint(null)
 func dye(r, c: int):
 	if r.brain.get("coat", -1) == c: return
 	r.brain.coat = c
-	r.paint(Raccoon.TINTS[c])
-	main.sound.play("pop", randf_range(0.8, 1.1))
-	main.fx.burst(r.position + Vector3(0, 0.8, 0), Raccoon.TINTS[c], 12)
+	r.paint(Critter.TINTS[c])
+	main.sound.play("pop", Same.rnd(0.8, 1.1))
+	main.fx.burst(r.position + Vector3(0, 0.8, 0), Critter.TINTS[c], 12)
 func hidden(r) -> bool:
 	if absf(r.position.z) < DEEP / 2: return false
 	var i: int = clampi(int(r.position.x / WIDE + NX / 2.0), 0, NX - 1) + (NX if r.position.z > 0 else 0)
@@ -56,10 +57,10 @@ func hidden(r) -> bool:
 func tick(dt):
 	left -= dt
 	who.tick(dt)
-	who.rotation.y = lerp_angle(who.rotation.y, [PI, PI / 2, 0.0][state], minf(1, dt * 14))
+	who.rotation.y = Same.turn(who.rotation.y, [PI, PI / 2, 0.0][state], minf(1, dt * 14))
 	for r in players:
 		for i in pots.size():
-			if r.grounded and Vector2(r.position.x - pots[i].position.x, r.position.z).length() < 0.95: dye(r, pot_hue[i])
+			if r.grounded and Same.size(Vector2(r.position.x - pots[i].position.x, r.position.z)) < 0.95: dye(r, pot_hue[i])
 	if state == 2:
 		grace -= dt
 		if grace <= 0:
@@ -95,7 +96,7 @@ func tick(dt):
 			main.mood(1.6)
 func caught(r):
 	r.brain.seen = true
-	r.knock(Vector3(randf_range(-4, 4), 10, 0), 1.0)
+	r.knock(Vector3(Same.rnd(-4, 4), 10, 0), 1.0)
 	main.sound.play("bonk", 0.7)
 	main.shake(0.2)
 	main.fx.text("Caught!", r.position + Vector3(0, 2.2, 0), Color("ff5a4d"))
@@ -118,14 +119,14 @@ func think(r, dt):
 		b.was = coat
 		var daft: bool = randf() < 0.05 + (1 - r.skill) * 0.4
 		var spots := range(rugs.size()).filter(func(i): return daft or hue[i] == coat)
-		b.to = centre(pick(r, spots, range(rugs.size()).map(centre))) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1, 1))
+		b.to = centre(pick(r, spots, range(rugs.size()).map(centre))) + Vector3(Same.rnd(-0.8, 0.8), 0, Same.rnd(-1, 1))
 	go(r, b.to)
 	swing(r, nearest(r, players), dt, 1.0)
 func pick(r, from: Array, at: Array) -> int: # somewhere near, give or take
 	var best := INF
 	var found := 0
 	for i in from:
-		var d: float = r.position.distance_to(at[i]) + randf() * 4
+		var d: float = Same.dist(r.position, at[i]) + randf() * 4
 		if d < best:
 			best = d
 			found = i

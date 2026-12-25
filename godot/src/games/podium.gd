@@ -20,7 +20,7 @@ func floor_at(p):
 func start():
 	for i in players.size(): players[i].cheer = i < 3
 func tick(dt):
-	if randf() < dt * 3: main.fx.burst(Vector3(randf_range(-8, 8), randf_range(5, 8), randf_range(-3, 1)), Raccoon.TINTS.pick_random(), 30)
+	if randf() < dt * 3: main.fx.burst(Vector3(Same.rnd(-8, 8), Same.rnd(5, 8), Same.rnd(-3, 1)), Critter.TINTS.pick_random(), 30)
 	for i in players.size():
 		var r = players[i]
 		r.move = Vector2.ZERO

@@ -23,8 +23,8 @@ func think(r, dt):
 	var b: Dictionary = r.brain
 	b.wait = b.get("wait", randf() * 3) - dt
 	if b.wait <= 0:
-		b.wait = randf_range(1, 3.5)
-		b.to = Vector3(randf_range(-7.5, 7.5), 0, randf_range(-2, 3.6)) if randf() < 0.6 else r.position
+		b.wait = Same.rnd(1, 3.5)
+		b.to = Vector3(Same.rnd(-7.5, 7.5), 0, Same.rnd(-2, 3.6)) if randf() < 0.6 else r.position
 		if randf() < 0.4: r.want_jump = 0.1
 	if b.has("to"): go(r, b.to, 0.6)
 	swing(r, nearest(r, players), dt, 0.8)

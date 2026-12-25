@@ -1,0 +1,30 @@
+name: Quick
+on: { push: { branches: [evening] } }
+env: { GV: "4.7.2" }
+concurrency: { group: evening, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: |
+          (timeout 300 godot --headless --path godot -- --qa rules > rules.log 2>&1) &
+          (timeout 400 godot --headless --path godot -- --qa party 4 > p4.log 2>&1) &
+          (timeout 400 godot --headless --path godot -- --qa party 8 > p8.log 2>&1) &
+          wait; grep -hE "FAIL|ERROR|QA |at: |finish a party" rules.log p4.log p8.log | sort | uniq -c | head -40
+          test "$(cat rules.log p4.log p8.log | grep -c 'QA ALL GOOD')" = 3; ! grep -hE 'SCRIPT ERROR|SHADER ERROR' rules.log p4.log p8.log
+  looks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: for i in 1 2 3; do sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null" && exit 0; done; exit 1
+      - run: |
+          timeout 600 xvfb-run -a -s "-screen 0 1560x720x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1560x720 --fixed-fps 60 -- --looks "$PWD/out" 2>&1 | tee looks.log
+          grep -q "LOOKS DONE" looks.log; ! grep "SCRIPT ERROR" looks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: looks, path: out }

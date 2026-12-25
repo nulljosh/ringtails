@@ -10,20 +10,20 @@ var scenes := {
 	cold = {game = "rumble", lines = ["cold"], skip = 5.0, tune = "music_brawl", chase = 0, cams = [[0, Vector3(1, 6.4, 8.6), Vector3(-1, 4.6, 6.4)]]},
 	hello = {game = "lounge", lines = ["hello"], skip = 1.0, tune = "music_lounge", bare = true},
 	buttons = {game = "lounge", lines = ["buttons"], skip = 0.0, tune = "music_lounge", bare = true, chase = 0, cams = [[0, Vector3(1.5, 4.2, 8.4), Vector3(0.5, 3.6, 7.6)]]},
-	middle = {game = "rumble", lines = ["middle"], skip = 5.0, tune = "music_brawl", cams = [[0, Vector3(-3, 9.5, 11), Vector3(2, 8.5, 10)]]},
-	pies = {game = "rumble", lines = ["pies"], skip = 7.0, tune = "music_brawl", cams = [[0, Vector3(3, 9, 11.5), Vector3(0, 7.6, 10)]]},
+	middle = {game = "rumble", lines = ["middle"], skip = 3.0, tune = "music_brawl", cams = [[0, Vector3(-3, 9.5, 11), Vector3(2, 8.5, 10)]]},
+	pies = {game = "rumble", lines = ["pies"], skip = 7.0, tune = "music_brawl", cams = [[0, Vector3(2.5, 6.8, 9.8), Vector3(0, 5.6, 8.4)]]},
 	floor = {game = "crumble", lines = ["floor", "pickles"], skip = 1.4, tune = "music_bounce"},
 	lights = {game = "lights", lines = ["lights"], skip = 1.0, tune = "music_sneak"},
 	clock = {game = "alarm", lines = ["clock", "boom"], skip = 1.5, tune = "music_brawl"},
 	mop = {game = "spin", lines = ["mop"], skip = 9.0, tune = "music_bounce", chase = 0, cams = [[0, Vector3(4, 5.6, 9.6), Vector3(-2, 4.2, 8)]]},
 	snacks = {game = "snacks", lines = ["snacks"], skip = 4.0, tune = "music_romp"},
 	soda = {game = "doughnut", lines = ["soda"], skip = 1.0, tune = "music_romp", cams = [[0, Vector3(-2, 5.4, 9.5), Vector3(1, 4.6, 8)]]},
-	heads = {game = "snacks", lines = ["heads"], skip = 5.0, tune = "music_romp", twist = "Big Heads", chase = 0, cams = [[0, Vector3(2, 3.6, 7.4), Vector3(-1, 3, 6)]]},
+	heads = {game = "snacks", lines = ["heads"], skip = 5.0, tune = "music_romp", twist = "Big Heads", chase = 0, cams = [[0, Vector3(2, 4.6, 9.2), Vector3(-1, 3.8, 7.6)]]},
 	rug = {game = "hide", lines = ["rug"], skip = 0.0, tune = "music_sneak"},
 	friends = {game = "lounge", lines = ["friends"], skip = 2.0, tune = "music_lounge"},
 	last = {game = "doughnut", lines = ["last", "mine"], skip = 3.0, tune = "music_brawl"},
 	win = {game = "doughnut", lines = ["win"], skip = 3.0, tune = "music_brawl"},
-	bye = {game = "podium", lines = ["bye"], skip = 0.6, tune = "music_win", cams = [[0, Vector3(-3, 3.6, 9.4), Vector3(1.5, 4.2, 8.6)]]}}
+	bye = {game = "podium", lines = ["bye"], skip = 0.6, tune = "music_win", bare = true, cams = [[0, Vector3(-3, 3.6, 9.4), Vector3(1.5, 4.2, 8.6)]]}}
 var m
 var reel: Array = []
 var x := {}
@@ -49,13 +49,21 @@ var over: Over
 func begin(main) -> void:
 	m = main
 	var args := OS.get_cmdline_user_args()
-	reel = PARTS[args[args.find("--guide") + 1]].duplicate()
+	var part: String = args[args.find("--guide") + 1] # or the name of one scene, to rehearse it alone
+	reel = PARTS.get(part, [part]).duplicate()
 	folder = args[args.find("--from") + 1]
 	words = JSON.parse_string(FileAccess.get_file_as_string(folder + "/times.json"))
 	m.set_crowd(8)
 	bus = AudioServer.bus_count # everything but the voice, so the game can step back while he talks
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(bus, "Game")
+	var squeeze := AudioEffectCompressor.new() # a brawl is much louder than a tiptoe, and he has to be heard over both
+	squeeze.threshold = -24
+	squeeze.ratio = 5
+	squeeze.attack_us = 2000
+	squeeze.release_ms = 180
+	squeeze.gain = 3
+	AudioServer.add_bus_effect(bus, squeeze)
 	m.sound.music.bus = "Game"
 	for p in m.sound.pool: p.bus = "Game"
 	m.add_child(voice)
@@ -178,7 +186,7 @@ func speak() -> void:
 	level = loud[i] if i >= 0 and i < loud.size() else 0.0
 	var talking: bool = words[l].says.any(func(w): return u > w[0] - 0.15 and u < w[1] + 0.1)
 	duck = move_toward(duck, 1.0 if talking else 0.0, DT * 5)
-	AudioServer.set_bus_volume_db(bus, lerpf(-3, -12, duck))
+	AudioServer.set_bus_volume_db(bus, lerpf(1, -12, duck))
 func mood() -> String:
 	var l := line()
 	var far: float = (s - starts[l]) / words[l].secs
@@ -201,7 +209,7 @@ func cue() -> float: # when should it happen?
 		"middle": return at("fight by")
 		"pies": return at("They give") + 0.2
 		"floor": return starts.pickles + 0.05
-		"lights": return at("You don't wave") - 0.6
+		"lights": return at("you freeze") - 0.1
 		"clock": return starts.boom
 		"mop": return at("what, eleven") + 0.9
 		"snacks": return at("borrow") + 0.1
@@ -274,6 +282,7 @@ func setup() -> void:
 			c.fuse = c.full
 			for i in [2, 4]: who(i).bot = false
 		"floor": who(1).bot = false
+		"middle": for r in m.by_seat: r.bot = false
 		"soda":
 			g.next_can = 99.0
 			mem.can = g.soda(Vector3(0, 0, 0.6))
@@ -307,9 +316,19 @@ func act() -> void: # nudges from the director
 				g.prize.position = me.position + Vector3(0, 2.1, 0)
 				me.score = 0.0 if name == "last" else 10 - 1.4
 				me.safe = 1.0 if name == "win" else 0.0
+			if name == "win" and m.stage == "end": # stay and watch him enjoy it
+				m.s = minf(m.s, 1.4)
+				if int(s * 1.6) != int((s - DT) * 1.6): m.fx.burst(me.position + Vector3(Same.rnd(-2, 2), 3, 0), Critter.TINTS[int(s * 1.6) % 8], 24)
 			if name == "last":
 				if s < 2: me.score = 0.0 # nine and a bit seconds, then
 				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
+				if s < cue() - 0.4: for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 3: r.cool = maxf(r.cool, 0.15) # paws off, until the line
+		"lights": # one look, on his line, and a long one
+			if g.state == 0 and s < cue(): g.left = maxf(0, cue() - s - 0.6)
+			elif g.state == 1 and s < cue(): g.left = cue() - s
+			elif g.state == 2 and not mem.has("long"):
+				mem.long = true
+				g.left = 2.9
 		"soda":
 			if s > cue() - 1.25 and not mem.has("back"):
 				mem.back = true
@@ -318,8 +337,9 @@ func act() -> void: # nudges from the director
 			for r in g.alive():
 				var i: int = g.at(r.position)
 				if i < 0 or g.life[i] <= 0: continue
-				g.life[i] = minf(3, g.life[i] + DT * 2.6)
-				if r.seat == 1 and s > cue() - 2.0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
+				g.life[i] = minf(3, g.life[i] + DT * 3.2)
+				if s > cue(): g.life[i] = maxf(g.life[i], 0.5)
+				if r.seat == 1 and s > cue() - 2.0 and hit < 0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
 				elif r.seat == 1: g.life[i] = maxf(g.life[i], 0.6)
 				g.tiles.set_instance_color(i, g.shades[ceili(g.life[i]) - 1])
 		"rug":
@@ -360,7 +380,16 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 					if r.position.distance_to(me.position) < 2.1:
 						mem.grandma = true
 						r.want_shove = true
-		"middle": g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
+		"middle":
+			if r == me: g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
+			else: # out by the edge, with each other
+				var foe = null
+				for o in g.alive(): if o != r and o != me and (foe == null or o.position.distance_to(r.position) < foe.position.distance_to(r.position)): foe = o
+				var out_ := Vector3(r.position.x, 0, r.position.z)
+				if out_.length() < 0.5: out_ = Vector3(1, 0, 0.2 * r.seat)
+				if out_.length() < g.r0 - 2.6: g.go(r, out_.normalized().rotated(Vector3.UP, 0.25) * (g.r0 - 1.5))
+				elif foe: g.go(r, foe.position.normalized() * (g.r0 - 1.5) if foe.position.distance_to(r.position) > 1.4 else foe.position)
+				if foe and s > cue() - 2.2: g.swing(r, foe, DT, 3)
 		"floor":
 			if r.seat == 1 and s > cue() - 1.9:
 				r.move = Vector2.ZERO
@@ -426,6 +455,11 @@ func frame() -> void:
 	var c := {seat = x.get("chase", -1), from = Vector3.ZERO, to = Vector3.ZERO, began = 0.0}
 	for y in x.get("cams", []): if s >= y[0]: closer(c, y[0], c.seat, y[1], y[2])
 	match name:
+		"cold": # he's gone, so watch whoever is left
+			if who(HOST).out and s > cue() + 0.8:
+				if not mem.has("star") or who(mem.star).out:
+					for o in m.by_seat: if not o.out: mem.star = o.seat
+				if mem.has("star"): closer(c, cue() + 0.8, mem.star, Vector3(1, 5.4, 8), Vector3(0, 3.8, 6))
 		"floor": closer(c, cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
 		"lights": closer(c, at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
 		"clock":
@@ -434,16 +468,26 @@ func frame() -> void:
 		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
 		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
 		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
-		"win": if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+		"friends":
+			if s > at("That's how I met"): m.hud.visible = false # there he is
+			closer(c, at("That's how I met"), 1, Vector3(1.5, 3.2, 6.4), Vector3(0.5, 2.4, 4.6))
+		"win":
+			if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+			else: closer(c, cue(), 0, Vector3(3, 4.4, 8), Vector3(-1.6, 2.6, 5.4))
+	for r in m.by_seat: r.you.scale = Vector3.ONE * (0.001 if name == "middle" and r.seat != HOST else 1.0 if c.from == Vector3.ZERO else 0.8 if name == "middle" else 0.55)
 	if c.from == Vector3.ZERO: # the camera everybody plays with
 		m.shot = {}
 		return
 	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != c.from
 	if fresh: m.shot = {from = c.from, to = c.to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - c.began)}
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
+	if name == "soda": # keep an eye on that can, and on wherever it went off
+		if not mem.has("back") or not m.game.cans.is_empty(): mem.eye = mem.can.node.position
+		m.shot.look = m.shot.look.lerp(Vector3(mem.eye.x - 0.8, 0.8, mem.eye.z), 0.3)
 	if c.seat >= 0:
 		var p: Vector3 = who(c.seat).position
-		var on := Vector3(clampf(p.x, -7, 7), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
+		# a bit to the right, clear of his face in the corner
+		var on := Vector3(clampf(p.x, -9.5, 9.5) - c.from.length() * 0.12, clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
 func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
 	if s < when: return

@@ -111,6 +111,7 @@ func _ready() -> void:
 	elif args.has("--demo") or args.has("--store"):
 		film = load("res://src/store.gd").new()
 		film.begin(self)
+	elif args.has("--netqa"): add_child(load("res://src/netqa.gd").new(self, args))
 	elif args.has("--guide"):
 		film = load("res://src/guide.gd").new()
 		film.begin(self)

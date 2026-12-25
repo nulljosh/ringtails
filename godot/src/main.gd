@@ -111,6 +111,9 @@ func _ready() -> void:
 	elif args.has("--demo") or args.has("--store"):
 		film = load("res://src/store.gd").new()
 		film.begin(self)
+	elif args.has("--guide"):
+		film = load("res://src/guide.gd").new()
+		film.begin(self)
 	elif args.has("--film"):
 		film = load("res://src/film.gd").new()
 		film.begin(self)
@@ -312,6 +315,9 @@ func advance() -> void:
 	elif stage == "scores" and s > 1: after_scores()
 	elif stage == "podium" and s > 2: lounge()
 func steer(r) -> void:
+	if film and film.has_method("drive"):
+		film.drive(r)
+		return
 	if r.device >= 0: r.move = net.moves[r.device - NET] if r.device >= NET else stick(r.device)
 func stick(device: int) -> Vector2:
 	var v := Vector2.ZERO

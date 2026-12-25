@@ -1,0 +1,60 @@
+name: Guide
+# Films "How to win", the let's play on the website: Biscuit plays, talks and pulls faces. tools/guide holds the script and the voice.
+on:
+  workflow_dispatch:
+  push:
+    branches: [guide]
+concurrency:
+  group: guide-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [a, b, c, d, e] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - name: Tools, tried again if the mirror hangs
+        run: |
+          for try in 1 2 3; do sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null" && exit 0; done; exit 1
+      - name: Film
+        run: |
+          P=${{ matrix.part }}
+          sed -i 's/^window\/size\/viewport_height=720/&\nwindow\/size\/window_width_override=1920\nwindow\/size\/window_height_override=1080/' godot/project.godot
+          timeout 1600 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1920x1080 --fixed-fps 30 --write-movie "$PWD/$P.avi" -- --guide $P --from "$PWD/tools/guide" > $P.log 2>&1 || true
+          grep -E '^(SCENE|TAKE|OK|FAIL|GUIDE)|ERROR' $P.log | uniq -c | head -60
+          ffmpeg -loglevel error -y -i $P.avi -c:v libx264 -preset veryfast -crf 14 -pix_fmt yuv420p -c:a flac $P.mkv
+          ffmpeg -loglevel error -y -i $P.mkv -vf "fps=1/2,scale=640:-1,tile=4x7" -frames:v 1 $P-sheet.jpg
+          grep -q 'GUIDE DONE' $P.log; ! grep -E '^FAIL|SCRIPT ERROR|SHADER ERROR|Parse Error' $P.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.part }}
+          retention-days: 14
+          path: |
+            ${{ matrix.part }}.mkv
+            ${{ matrix.part }}-sheet.jpg
+            ${{ matrix.part }}.log
+  join:
+    needs: film
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", merge-multiple: true }
+      - run: |
+          command -v ffmpeg > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; }
+          for p in a b c d e; do echo "file $p.mkv"; done > list.txt
+          L="loudnorm=I=-15:TP=-1.5"
+          ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c:v libx264 -preset medium -crf 20 -pix_fmt yuv420p -af $L -ar 48000 -c:a aac -b:a 192k -movflags +faststart guide-1080p.mp4 &
+          ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -vf scale=1280:-2 -c:v libx264 -preset slow -b:v 850k -maxrate 2400k -bufsize 4800k -pix_fmt yuv420p -af $L -ar 48000 -c:a aac -b:a 96k -movflags +faststart guide.mp4 &
+          wait; ls -la; test "$(stat -c %s guide.mp4)" -lt 26000000 # the website takes files up to 25 MB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guide
+          retention-days: 30
+          path: "guide*.mp4"

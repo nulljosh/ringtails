@@ -297,7 +297,7 @@ func step(enter: bool, ins: PackedInt32Array) -> void:
 	if n % 60 == 0 and OS.has_feature("web"): JavaScriptBridge.eval("(window.ringtails=window.ringtails||[]).push('%d %d %s %s');ringtails.length>400&&ringtails.shift()" % [start, n, main.stage, check()])
 	if n % 60 == 0 and tracing: print("STEP %d %d %s %s" % [start, n, main.stage, check()])
 func check() -> int: # the same number on every computer, or they have drifted apart
-	return hash([main.stage, main.s, main.by_seat.map(func(r): return [r.position, r.vel, r.score, r.points])])
+	return hash([main.stage, main.s, main.crews, main.tally, main.by_seat.map(func(r): return [r.position, r.vel, r.score, r.points])])
 func mine() -> Vector2i: # any keys, thumb or gamepad will do
 	var v := Vector2.ZERO
 	for d in [0, 1, 2, main.TOUCH] + Input.get_connected_joypads().map(func(j): return main.PADS + j):

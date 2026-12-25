@@ -18,12 +18,12 @@ var scenes := {
 	mop = {game = "spin", lines = ["mop"], skip = 9.0, tune = "music_bounce", chase = 0, cams = [[0, Vector3(4, 5.6, 9.6), Vector3(-2, 4.2, 8)]]},
 	snacks = {game = "snacks", lines = ["snacks"], skip = 4.0, tune = "music_romp"},
 	soda = {game = "doughnut", lines = ["soda"], skip = 1.0, tune = "music_romp", cams = [[0, Vector3(-2, 5.4, 9.5), Vector3(1, 4.6, 8)]]},
-	heads = {game = "snacks", lines = ["heads"], skip = 5.0, tune = "music_romp", twist = "Big Heads", chase = 0, cams = [[0, Vector3(2, 3.6, 7.4), Vector3(-1, 3, 6)]]},
+	heads = {game = "snacks", lines = ["heads"], skip = 5.0, tune = "music_romp", twist = "Big Heads", chase = 0, cams = [[0, Vector3(2, 4.6, 9.2), Vector3(-1, 3.8, 7.6)]]},
 	rug = {game = "hide", lines = ["rug"], skip = 0.0, tune = "music_sneak"},
 	friends = {game = "lounge", lines = ["friends"], skip = 2.0, tune = "music_lounge"},
 	last = {game = "doughnut", lines = ["last", "mine"], skip = 3.0, tune = "music_brawl"},
 	win = {game = "doughnut", lines = ["win"], skip = 3.0, tune = "music_brawl"},
-	bye = {game = "podium", lines = ["bye"], skip = 0.6, tune = "music_win", cams = [[0, Vector3(-3, 3.6, 9.4), Vector3(1.5, 4.2, 8.6)]]}}
+	bye = {game = "podium", lines = ["bye"], skip = 0.6, tune = "music_win", bare = true, cams = [[0, Vector3(-3, 3.6, 9.4), Vector3(1.5, 4.2, 8.6)]]}}
 var m
 var reel: Array = []
 var x := {}
@@ -57,6 +57,13 @@ func begin(main) -> void:
 	bus = AudioServer.bus_count # everything but the voice, so the game can step back while he talks
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(bus, "Game")
+	var squeeze := AudioEffectCompressor.new() # a brawl is much louder than a tiptoe, and he has to be heard over both
+	squeeze.threshold = -24
+	squeeze.ratio = 5
+	squeeze.attack_us = 2000
+	squeeze.release_ms = 180
+	squeeze.gain = 3
+	AudioServer.add_bus_effect(bus, squeeze)
 	m.sound.music.bus = "Game"
 	for p in m.sound.pool: p.bus = "Game"
 	m.add_child(voice)
@@ -179,7 +186,7 @@ func speak() -> void:
 	level = loud[i] if i >= 0 and i < loud.size() else 0.0
 	var talking: bool = words[l].says.any(func(w): return u > w[0] - 0.15 and u < w[1] + 0.1)
 	duck = move_toward(duck, 1.0 if talking else 0.0, DT * 5)
-	AudioServer.set_bus_volume_db(bus, lerpf(-3, -12, duck))
+	AudioServer.set_bus_volume_db(bus, lerpf(-3, -15, duck))
 func mood() -> String:
 	var l := line()
 	var far: float = (s - starts[l]) / words[l].secs
@@ -308,10 +315,14 @@ func act() -> void: # nudges from the director
 				g.prize.position = me.position + Vector3(0, 2.1, 0)
 				me.score = 0.0 if name == "last" else 10 - 1.4
 				me.safe = 1.0 if name == "win" else 0.0
+			if name == "win" and m.stage == "end": # stay and watch him enjoy it
+				m.s = minf(m.s, 1.4)
+				if int(s * 1.6) != int((s - DT) * 1.6): m.fx.burst(me.position + Vector3(Same.rnd(-2, 2), 3, 0), Critter.TINTS[int(s * 1.6) % 8], 24)
 			if name == "last":
 				if s < 2: me.score = 0.0 # nine and a bit seconds, then
 				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
 				if s < cue() - 0.4: for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 3: r.cool = maxf(r.cool, 0.15) # paws off, until the line
+		"middle": for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 2.4: r.cool = maxf(r.cool, 0.15) # let him look busy
 		"lights": # one look, on his line, and a long one
 			if g.state == 0 and s < cue(): g.left = maxf(0, cue() - s - 0.6)
 			elif g.state == 1 and s < cue(): g.left = cue() - s
@@ -443,7 +454,10 @@ func frame() -> void:
 		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
 		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
 		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
-		"win": if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+		"win":
+			if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+			else: closer(c, cue(), 0, Vector3(3, 4.4, 8), Vector3(-1.6, 2.6, 5.4))
+	for r in m.by_seat: r.you.scale = Vector3.ONE * (1.0 if c.from == Vector3.ZERO else 0.55)
 	if c.from == Vector3.ZERO: # the camera everybody plays with
 		m.shot = {}
 		return
@@ -452,7 +466,8 @@ func frame() -> void:
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
 	if c.seat >= 0:
 		var p: Vector3 = who(c.seat).position
-		var on := Vector3(clampf(p.x, -9.5, 9.5), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
+		# a bit to the right, clear of his face in the corner
+		var on := Vector3(clampf(p.x, -9.5, 9.5) - c.from.length() * 0.12, clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
 func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
 	if s < when: return

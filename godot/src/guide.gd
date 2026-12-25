@@ -49,7 +49,8 @@ var over: Over
 func begin(main) -> void:
 	m = main
 	var args := OS.get_cmdline_user_args()
-	reel = PARTS[args[args.find("--guide") + 1]].duplicate()
+	var part: String = args[args.find("--guide") + 1] # or the name of one scene, to rehearse it alone
+	reel = PARTS.get(part, [part]).duplicate()
 	folder = args[args.find("--from") + 1]
 	words = JSON.parse_string(FileAccess.get_file_as_string(folder + "/times.json"))
 	m.set_crowd(8)
@@ -201,7 +202,7 @@ func cue() -> float: # when should it happen?
 		"middle": return at("fight by")
 		"pies": return at("They give") + 0.2
 		"floor": return starts.pickles + 0.05
-		"lights": return at("You don't wave") - 0.6
+		"lights": return at("you freeze") - 0.1
 		"clock": return starts.boom
 		"mop": return at("what, eleven") + 0.9
 		"snacks": return at("borrow") + 0.1
@@ -310,6 +311,13 @@ func act() -> void: # nudges from the director
 			if name == "last":
 				if s < 2: me.score = 0.0 # nine and a bit seconds, then
 				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
+				if s < cue() - 0.4: for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 3: r.cool = maxf(r.cool, 0.15) # paws off, until the line
+		"lights": # one look, on his line, and a long one
+			if g.state == 0 and s < cue(): g.left = maxf(0, cue() - s - 0.6)
+			elif g.state == 1 and s < cue(): g.left = cue() - s
+			elif g.state == 2 and not mem.has("long"):
+				mem.long = true
+				g.left = 2.9
 		"soda":
 			if s > cue() - 1.25 and not mem.has("back"):
 				mem.back = true
@@ -318,8 +326,9 @@ func act() -> void: # nudges from the director
 			for r in g.alive():
 				var i: int = g.at(r.position)
 				if i < 0 or g.life[i] <= 0: continue
-				g.life[i] = minf(3, g.life[i] + DT * 2.6)
-				if r.seat == 1 and s > cue() - 2.0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
+				g.life[i] = minf(3, g.life[i] + DT * 3.2)
+				if s > cue(): g.life[i] = maxf(g.life[i], 0.5)
+				if r.seat == 1 and s > cue() - 2.0 and hit < 0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
 				elif r.seat == 1: g.life[i] = maxf(g.life[i], 0.6)
 				g.tiles.set_instance_color(i, g.shades[ceili(g.life[i]) - 1])
 		"rug":
@@ -443,7 +452,7 @@ func frame() -> void:
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
 	if c.seat >= 0:
 		var p: Vector3 = who(c.seat).position
-		var on := Vector3(clampf(p.x, -7, 7), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
+		var on := Vector3(clampf(p.x, -9.5, 9.5), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
 func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
 	if s < when: return

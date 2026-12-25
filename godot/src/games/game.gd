@@ -151,7 +151,7 @@ func grudge(dt: float) -> void:
 			if Same.size(d) < 1.3:
 				r.knock((Same.unit(d) if Same.size(d) > 0.05 else r.forward) * kick * 0.6 + Vector3(0, 5, 0), 0.5)
 				r.mess(p.by.tint)
-				main.sound.play("oof", 0.8 + r.seat * 0.06)
+				main.sound.play("cry_" + r.kind, 0.85)
 				main.shake(0.2)
 func pie(by, to: Vector3) -> void:
 	var n := Node3D.new()

@@ -6,7 +6,7 @@
 Everything is in D minor or F major, so a sound effect never clashes with the tune. The band plays each loop twice and only
 the second time is kept: that way the last chord's echo is already ringing when the loop comes round, and there's no seam.
 """
-import random, struct, subprocess, sys
+import array, random, struct, subprocess, sys, wave
 from pathlib import Path
 PPQ = 480
 NOTE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -224,6 +224,17 @@ STINGS = {
 }
 
 
+def seam(whole, cut, start, n=441):
+    with wave.open(str(whole)) as w: w.setpos(start - n); lead = array.array("h", w.readframes(n)); ch = w.getnchannels()
+    with wave.open(str(cut)) as w: how, x = w.getparams(), array.array("h", w.readframes(w.getnframes()))
+    top = lambda s: max(1, sum(abs(v) for v in s))
+    g = min(2, top(x[-n * ch:]) / top(lead))  # the cut has been through the compressor, the lead-in hasn't
+    for i in range(n * ch):
+        k = (i // ch + 1) / n; j = len(x) - n * ch + i
+        x[j] = max(-32768, min(32767, round(x[j] * (1 - k) + lead[i] * g * k)))
+    with wave.open(str(cut), "wb") as w: w.setparams(how); w.writeframes(x.tobytes())
+
+
 def main():
     out, font = Path(sys.argv[1]), sys.argv[2]
     out.mkdir(parents=True, exist_ok=True)
@@ -234,6 +245,8 @@ def main():
         n = s.bars * s.beats * 60 / s.bpm  # the second time round, to the sample
         a, b = round(n * 44100), round(2 * n * 44100)
         run("ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-af", f"atrim=start_sample={a}:end_sample={b},asetpts=N/SR/TB,acompressor=threshold=-20dB:ratio=2.5:attack=15:release=200,volume=GAINdB".replace("GAIN", "0"), out / f"{name}.cut.wav")
+        # no two passes ring out quite alike, so the last hundredth of a second fades into what came just before the cut
+        seam(wav, out / f"{name}.cut.wav", a)
         # level by a fixed gain: a loudness filter that rides the volume would leave a step at the seam
         r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(out / f"{name}.cut.wav"), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
         tail = r[r.rindex("Summary:"):]; loud = float(tail.split("I:")[1].split()[0]); peak = float(tail.split("Peak:")[1].split()[0])

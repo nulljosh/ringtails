@@ -10,7 +10,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fluidsynth fluid-soundfont-gm ffmpeg > /dev/null
+      - name: Tools, tried again if the mirror hangs
+        run: |
+          for try in 1 2 3; do sudo timeout 120 sh -c "apt-get update -qq && apt-get install -y -qq fluidsynth fluid-soundfont-gm ffmpeg > /dev/null" && exit 0; done; exit 1
       - run: |
           mkdir ogg; python3 godot/tools/audio.py ogg & python3 godot/tools/music.py work /usr/share/sounds/sf2/FluidR3_GM.sf2; wait %1
           cp work/*.ogg ogg/; ls -l ogg; test "$(ls ogg | wc -l)" -ge 40

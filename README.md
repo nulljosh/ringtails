@@ -1,10 +1,10 @@
 # Ringtails
 
-A party game for 1 to 8 players, as raccoons in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium. Bots fill the empty seats.
+A party game for 1 to 8 players: a raccoon, a penguin, a duck, a bear, a cat, a fox, a frog and a rabbit in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium. Bots fill the empty seats.
 
-**[Play it in your browser](https://ringtails.jaybulb.com)**. It's free, and there's nothing to install. On a computer, use a keyboard or gamepads. On a phone, hold it sideways and use your thumbs.
+It's free, and it plays in the browser with nothing to install. On a computer, use a keyboard or gamepads. On a phone, hold it sideways and use your thumbs.
 
-[![Eight raccoons on a rug under the word Ringtails](docs/ringtails.jpg)](https://ringtails.jaybulb.com)
+![Eight animals on a rug under the word Ringtails](docs/ringtails.jpg)
 
 ## The games
 
@@ -34,21 +34,21 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 | Gamepad | Stick | A | X |
 | Phone | Left thumb | Jump button | Shove button |
 
-Press any of your keys to join, then Enter to start. `-` and `+` change the number of raccoons, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
+Press any of your keys to join, then Enter to start. `-` and `+` change the number of players, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
-On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of raccoons. If a gamepad drops out during a party, the game pauses. In the lobby, a bot takes its seat until you press a button to join again.
+On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of players. If a gamepad drops out during a party, the game pauses. In the lobby, a bot takes its seat until you press a button to join again.
 
 ## Play online
 
-Press `H` in the lobby, or tap Play online, and send your friends the link. They can also press `G` and type the four letter code. Everybody plays on their own computer or phone, up to eight of you, and bots fill the rest. The host starts the party. If you turn up late, you're in the next one.
+Press `P` in the lobby, or tap Play online, to join whoever is on. To play with friends, press `H` and send them the link, or they can press `G` and type your four letter code. Everybody plays on their own computer or phone, up to eight of you, and bots fill the rest. If you turn up late, you're in from the next game.
 
-Everybody needs the same version, so the simplest thing is for everybody to use the website. The Mac, Windows, Linux, iPhone and iPad games can only play others of the same kind.
+Every kind of device plays with every other: iPhone, iPad, Android, Mac, Windows, Linux and the browser. They need the same version of the games. If yours is too old, it says so.
 
 ## Downloads and code
 
-Downloads for Mac, Windows and Linux are under [Releases](https://github.com/nulljosh/ringtails/releases/latest). To run it from the code, open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web. So far people have only played it on macOS 13; the browser version is checked in Chrome, Safari's engine and an imitation phone, not on a real phone yet.
+Downloads for Mac, Windows and Linux are under [Releases](https://github.com/nulljosh/ringtails/releases/latest). To run it from the code, open the `godot` folder in [Godot 4.7](https://godotengine.org) and press play. Every push builds it for Mac, Windows, Linux and the web, and `.github/workflows/android.yml` builds it for Android. So far people have only played it on macOS 13; the browser version is checked in Chrome, Safari's engine and an imitation phone, not on a real phone yet.
 
-Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. All the sound comes from `godot/tools/audio.py`.
+Tests, with no window: `godot --headless --path godot -- --qa rules`, or `--qa party 6` for whole parties of six bots, or `--qa speed` to time every game. The sound effects come from `godot/tools/audio.py` and the music from `godot/tools/music.py`, which writes the notes and has a sampled band play them on GitHub. Anything that decides a game must use the sums in `godot/src/same.gd`, and `python3 tools/same.py` checks that.
 
 The website is in `site/`, with the small server that online parties go through (`site/room.js`, tested with `node site/test-room.mjs` while `wrangler dev` runs). `sh site/deploy.sh` builds it from the latest good run on GitHub and puts it live.
 

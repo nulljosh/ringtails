@@ -284,6 +284,7 @@ func _input(e: InputEvent) -> void:
 			var far := thumb_at - thumb_from
 			if far.length() > Hud.REACH: thumb_from = thumb_at - far.normalized() * Hud.REACH # the stick follows a wandering thumb
 	elif e is InputEventJoypadButton and e.pressed:
+		if touchy: set_touchy(false)
 		if e.button_index == JOY_BUTTON_START:
 			if stage == "lounge" and not net.on: join(PADS + e.device) # or START alone would seat you at the keyboard
 			if stage in ["count", "play", "end"] or (stage == "learn" and paused): paused = not paused

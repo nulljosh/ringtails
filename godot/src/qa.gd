@@ -91,6 +91,11 @@ func thumbs() -> void: # a phone, held sideways, then upright
 	key(KEY_W, true)
 	key(KEY_W, false)
 	ok(not m.touchy, "a key puts the thumbs away")
+	poke(0, Vector2(700, 300))
+	ok(m.touchy, "a tap brings them back")
+	poke(0, Vector2(700, 300), false)
+	pad(JOY_BUTTON_A)
+	ok(not m.touchy, "a gamepad button puts them away too")
 func run_for(secs: float) -> void:
 	for i in int(secs * 60): m.tick(1 / 60.0)
 func play(file: String) -> void:

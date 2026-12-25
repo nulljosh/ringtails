@@ -1,7 +1,7 @@
 "AppBuild"
 {
 	"AppID" "REPLACE_WITH_STEAM_APP_ID"
-	"Desc" "Ringtails 0.3.0"
+	"Desc" "Ringtails 1.0.0"
 	"Preview" "0"
 	"BuildOutput" "output"
 	"Depots"

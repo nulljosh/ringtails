@@ -9,7 +9,16 @@ This folder holds the Steam store text and the build scripts for Steam. Nothing 
 ## Before the first upload
 
 1. Sign up as a Steamworks partner and pay the fee (roadmap steps 1 and 2). Only the owner can do this.
-2. Export each platform from Godot (presets `Windows`, `macOS` and `Linux` in `godot/export_presets.cfg`) into `godot/export/windows`, `godot/export/mac` and `godot/export/linux`. The Mac preset writes a zip, so unzip the `.app` into `godot/export/mac`.
+2. Export each platform with Godot 4.7 and its export templates. The Mac preset writes a zip, so the last line unzips the `.app` into `godot/export/mac`. From the repo root:
+
+   ```sh
+   mkdir -p godot/export/windows godot/export/mac godot/export/linux
+   godot --headless --path godot --export-release Windows export/windows/Ringtails.exe
+   godot --headless --path godot --export-release Linux export/linux/Ringtails.x86_64
+   godot --headless --path godot --export-release macOS export/Ringtails.zip
+   ditto -x -k godot/export/Ringtails.zip godot/export/mac
+   ```
+
 3. Notarize the Mac build with Apple. This needs the owner's Apple developer credentials, which are not in this repo.
 4. Put the app ID and depot IDs into the `.vdf` files.
 5. Upload with steamcmd from the repo root: `steamcmd +login <steam_login> +run_app_build steam/app_build.vdf +quit`.

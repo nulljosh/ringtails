@@ -45,6 +45,11 @@
       <li><img src="/img/hide.jpg" alt="Animals covered in paint, hiding on rugs of the same colour" width="960" height="540" loading="lazy"><h3>Paint and Hide</h3><p>Get painted, find a rug that matches, hold still.</p></li>
     </ul>
   </section>
+  <section id="how">
+    <h2>How to win.</h2>
+    <p class="lead">By a raccoon who has won it once. Three minutes, sound on.</p>
+    <video id="guide" class="guide" src="/media/guide.mp4" poster="/media/guide.jpg" preload="none" controls playsinline aria-label="How to win Ringtails, told by Biscuit the raccoon"></video>
+  </section>
   <section class="pair">
     <figure><img src="/media/pie.jpg" alt="A pie flying at the animals still on the table" width="960" height="540" loading="lazy"><figcaption><h3>Knocked out? Throw pies.</h3><p>Losing early means you get to aim at whoever is left.</p></figcaption></figure>
     <figure><img src="/media/soda.jpg" alt="A burst soda can and a big pink splat on the table" width="960" height="540" loading="lazy"><figcaption><h3>Never shake the soda.</h3><p>Shove a can and it fizzes, spins off and blows up on somebody.</p></figcaption></figure>
@@ -82,6 +87,7 @@ const calm = () => still.matches ? film.pause() : film.play().catch(() => {});
 still.addEventListener("change", calm); calm();
 document.getElementById("watch").onclick = () => { cinema.showModal(); film.pause(); trailer.currentTime = 0; trailer.play().catch(() => {}); };
 cinema.addEventListener("close", () => { trailer.pause(); calm(); });
+document.getElementById("guide").addEventListener("play", () => film.pause());
 cinema.addEventListener("click", e => { if (e.target === cinema) cinema.close(); });
 </script>
 </body>

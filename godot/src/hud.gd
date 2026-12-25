@@ -367,9 +367,9 @@ func extras(w: float, h: float, s: float) -> void: # one at a time, then who won
 		if got.is_empty():
 			words("Nobody, this time", w / 2 - 395, y + 34, 32 * p, CREAM, 0)
 			continue
-		for j in mini(3, got.size()): face(w / 2 + 330 - j * 74, y, 1.5 * p, main.by_seat[got[j]])
+		for j in mini(3, got.size()): face(w / 2 + 270 - j * 66, y - 34, 1.2 * p, main.by_seat[got[j]])
 		words(" and ".join(got.slice(0, 2).map(func(q): return main.by_seat[q].title)) + (" and more" if got.size() > 2 else "") + " " + main.EXTRAS[key][1] % int(main.tally[key][got[0]]), w / 2 - 395, y + 34, 29 * p, CREAM, 0)
-		words("+3", w / 2 + 395, y - 58, 40 * p, GOLD, 1)
+		words("+3", w / 2 + 398, y - 34, 44 * p, GOLD, 1)
 func scores(w: float, h: float, s: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.62 * minf(1, s * 4)))
 	words("Scores" if main.round_no < main.rounds else "Final scores", w / 2, 66, 76 * pop(s), GOLD)

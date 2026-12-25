@@ -23,7 +23,9 @@ func tick(m, dt: float) -> void:
 	said += dt
 	if said > 3:
 		said = 0
-		print("DEMO %.1f seconds in, %d frames a second, %s %s" % [played, Engine.get_frames_per_second(), m.stage, m.bag_name])
+		var look: Image = m.get_viewport().get_texture().get_image() if DisplayServer.get_name() != "headless" else null
+		if look: look.resize(8, 8, Image.INTERPOLATE_BILINEAR)
+		print("DEMO %.1f seconds in, %d frames a second, %s %s, drawn in %s" % [played, Engine.get_frames_per_second(), m.stage, m.bag_name, [look.get_pixel(4, 4).to_html(), look.get_pixel(1, 1).to_html()] if look else "nothing"]) # a black one draws nothing
 	match m.stage:
 		"lounge": if m.s > 2: m.party()
 		"scores": if m.s > 4: m.after_scores()

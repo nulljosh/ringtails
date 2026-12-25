@@ -3,6 +3,7 @@ build/
 media/*.txt
 godot/.godot/
 godot/export/
+steam/output/
 __pycache__/
 site/public/media/
 site/public/play/

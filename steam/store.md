@@ -32,6 +32,8 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 
 Play on one computer with a keyboard or gamepads, and bots fill any seat nobody takes.
 
+Or play online: press Play online and send the four letter code to your friends. Up to eight can play. Everybody needs the same version of the game on the same kind of computer: Windows with Windows, Linux with Linux, and Mac with the same kind of Mac (Intel or Apple silicon).
+
 ## Tags (suggested)
 
 Party, Local Multiplayer, Multiplayer, Casual, Funny, Controller, Family Friendly

@@ -6,7 +6,7 @@ class_name Online extends Node
 # Messages go through a small relay (site/room.js), so there's nothing to set up at home.
 const HOME := "ringtails.jaybulb.com"
 const LETTERS := "BCDFGHJKLMNPRSTVWXZ" # no vowels, so no rude words, and nothing that looks like a number
-const PLAY := 2 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
+const PLAY := 3 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
 const READY := 8 # seen enough of the practice
 const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0
@@ -191,7 +191,7 @@ func _process(dt: float) -> void:
 		var why := sock.get_close_reason()
 		if sock.get_close_code() == 4009: why = "One of you has an older version. Update, then try again"
 		lost(why if why else "Lost the connection" if me else "Couldn't get online")
-	elif sock and on and not hosting: # the host's phone is in a pocket, or their line is down
+	elif sock and me > 0 and not hosting: # the host's phone is in a pocket, or their line is down
 		if quiet > SILENT: lost("The host has gone quiet")
 		elif quiet > 2 and quiet - minf(dt, 0.1) <= 2: main.hud.say("Waiting for the host", Hud.GOLD)
 func news(x) -> void: # from the relay

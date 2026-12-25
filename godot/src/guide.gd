@@ -42,13 +42,15 @@ var bus := 0
 var duck := 0.0
 var level := 0.0
 var clock := 0.0
+var beat := DT
 var cam: FaceCam
 var over: Over
 
 func begin(main) -> void:
 	m = main
 	var args := OS.get_cmdline_user_args()
-	reel = PARTS[args[args.find("--guide") + 1]].duplicate()
+	var part: String = args[args.find("--guide") + 1] # or the name of one scene, to rehearse it alone
+	reel = PARTS.get(part, [part]).duplicate()
 	folder = args[args.find("--from") + 1]
 	words = JSON.parse_string(FileAccess.get_file_as_string(folder + "/times.json"))
 	m.set_crowd(8)
@@ -116,6 +118,7 @@ func play(take: int) -> void: # the same take number always goes the same way
 		r.device = 0 if r.seat == HOST else -1
 		r.clock = r.seat * 0.7
 		r.stride = 0
+		r.skill = 0.8 + r.seat * 0.02
 		r.walked = 0
 		r.foot = 1
 	m.players = m.by_seat.duplicate()
@@ -135,7 +138,7 @@ func step() -> void:
 	act()
 	m.tick(DT)
 	watch()
-func tick(_main, _dt: float) -> void: # main plays the game on after this, once a frame
+func tick(_main, _dt: float) -> void: # main plays the game on after this, once a frame, with `beat` for a time step
 	if s > 0: watch()
 	s += DT
 	clock += DT
@@ -197,9 +200,9 @@ func cue() -> float: # when should it happen?
 	match name:
 		"cold": return at("completely") + 0.9
 		"middle": return at("fight by")
-		"pies": return at("Nobody")
+		"pies": return at("They give") + 0.2
 		"floor": return starts.pickles + 0.05
-		"lights": return at("You don't wave") - 0.6
+		"lights": return at("you freeze") - 0.1
 		"clock": return starts.boom
 		"mop": return at("what, eleven") + 0.9
 		"snacks": return at("borrow") + 0.1
@@ -224,7 +227,7 @@ func watch() -> void: # did it happen, and is it still going to plan?
 			now = who(1).position.y < -0.4
 			spoilt = me.out or m.stage != "play" or (who(1).out and s < cue() - 0.5) or g.alive().size() < 3
 		"lights":
-			now = g.state == 2 and s > 3
+			now = g.state == 2 and s > cue() - 1.2 # not the look before
 			spoilt = m.stage != "play" or me.brain.has("home") or (me.stun > 0 and s < cue()) or (s > 0 and me.position.x < -8.4)
 		"clock":
 			now = who(2).out
@@ -274,9 +277,12 @@ func setup() -> void:
 		"floor": who(1).bot = false
 		"soda":
 			g.next_can = 99.0
-			g.soda(Vector3(0, 0, 0.6))
+			mem.can = g.soda(Vector3(0, 0, 0.6))
+			g.cans = [] # nobody else can kick it until he does
 			g.prize.position = Vector3(5, 6, -3)
-		"last": who(HOST).position = Vector3(0, 0, 2.4)
+		"last":
+			who(HOST).position = Vector3(0, 0, 2.4)
+			for r in m.by_seat: if r.seat != HOST: r.skill = 0.05 # hopeless, until it matters
 		"rug": g.left = cue() - 0.6 # one long look, on his line
 func act() -> void: # nudges from the director
 	var g = m.game
@@ -302,6 +308,29 @@ func act() -> void: # nudges from the director
 				g.prize.position = me.position + Vector3(0, 2.1, 0)
 				me.score = 0.0 if name == "last" else 10 - 1.4
 				me.safe = 1.0 if name == "win" else 0.0
+			if name == "last":
+				if s < 2: me.score = 0.0 # nine and a bit seconds, then
+				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
+				if s < cue() - 0.4: for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 3: r.cool = maxf(r.cool, 0.15) # paws off, until the line
+		"lights": # one look, on his line, and a long one
+			if g.state == 0 and s < cue(): g.left = maxf(0, cue() - s - 0.6)
+			elif g.state == 1 and s < cue(): g.left = cue() - s
+			elif g.state == 2 and not mem.has("long"):
+				mem.long = true
+				g.left = 2.9
+		"soda":
+			if s > cue() - 1.25 and not mem.has("back"):
+				mem.back = true
+				g.cans = [mem.can]
+		"floor": # a slower floor, and one tile that waits for its line
+			for r in g.alive():
+				var i: int = g.at(r.position)
+				if i < 0 or g.life[i] <= 0: continue
+				g.life[i] = minf(3, g.life[i] + DT * 3.2)
+				if s > cue(): g.life[i] = maxf(g.life[i], 0.5)
+				if r.seat == 1 and s > cue() - 2.0 and hit < 0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
+				elif r.seat == 1: g.life[i] = maxf(g.life[i], 0.6)
+				g.tiles.set_instance_color(i, g.shades[ceili(g.life[i]) - 1])
 		"rug":
 			if g.state == 2 and not mem.has("long"):
 				mem.long = true
@@ -335,14 +364,14 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 				if s > at("That's it") and s < at("My grandma") and r.grounded and int(s * 2) != int((s - DT) * 2): r.want_jump = 0.1
 			else:
 				r.move = Vector2.ZERO
-				if s > at("and then she") + 0.1 and not mem.has("grandma"):
+				if s > at("and then she") - 0.9 and not mem.has("grandma"):
 					g.go(r, me.position)
 					if r.position.distance_to(me.position) < 2.1:
 						mem.grandma = true
 						r.want_shove = true
 		"middle": g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
 		"floor":
-			if r.seat == 1 and s > cue() - 0.8:
+			if r.seat == 1 and s > cue() - 1.9:
 				r.move = Vector2.ZERO
 				r.want_jump = 0
 			else: g.think(r, DT)
@@ -387,8 +416,8 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 				r.want_shove = false
 		"soda":
 			r.move = Vector2.ZERO
-			if g.cans.size() and not mem.has("shook"):
-				var c: Dictionary = g.cans[0]
+			if not mem.has("shook"):
+				var c: Dictionary = mem.can
 				var spot: Vector3 = c.node.position + Vector3(-1.1, 0, 0)
 				if s < cue() - 1.35: g.go(r, spot)
 				else:
@@ -403,42 +432,34 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 
 # MARK: the camera
 func frame() -> void:
-	var me = who(HOST)
-	var seat: int = x.get("chase", -1)
-	var from := Vector3.ZERO
-	var to := Vector3.ZERO
-	var began := 0.0
-	for c in x.get("cams", []):
-		if s >= c[0]:
-			began = c[0]
-			from = c[1]
-			to = c[2]
-	var close := func(when: float, who_: int, a: Vector3, b: Vector3) -> void:
-		if s < when: return
-		seat = who_
-		began = when
-		from = a
-		to = b
+	var c := {seat = x.get("chase", -1), from = Vector3.ZERO, to = Vector3.ZERO, began = 0.0}
+	for y in x.get("cams", []): if s >= y[0]: closer(c, y[0], c.seat, y[1], y[2])
 	match name:
-		"floor": close.call(cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
-		"lights": close.call(at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
+		"floor": closer(c, cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
+		"lights": closer(c, at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
 		"clock":
-			close.call(at("hands you"), 0, Vector3(2.5, 5, 8), Vector3(1, 4.2, 7))
-			close.call(cue() - 1.0, 2, Vector3(-1, 4, 6.6), Vector3(0, 5, 8))
-		"snacks": close.call(at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
-		"rug": close.call(at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
-		"last": close.call(at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
-		"win": if m.stage == "play": close.call(0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
-	if from == Vector3.ZERO:
+			closer(c, at("hands you"), 0, Vector3(2.5, 5, 8), Vector3(1, 4.2, 7))
+			closer(c, cue() - 1.0, 2, Vector3(-1, 4, 6.6), Vector3(0, 5, 8))
+		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
+		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
+		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
+		"win": if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+	if c.from == Vector3.ZERO: # the camera everybody plays with
 		m.shot = {}
 		return
-	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != from
-	if fresh: m.shot = {from = from, to = to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - began)}
+	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != c.from
+	if fresh: m.shot = {from = c.from, to = c.to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - c.began)}
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
-	if seat >= 0:
-		var p: Vector3 = who(seat).position
-		var on := Vector3(clampf(p.x, -7, 7), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
+	if c.seat >= 0:
+		var p: Vector3 = who(c.seat).position
+		var on := Vector3(clampf(p.x, -9.5, 9.5), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
+func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
+	if s < when: return
+	c.seat = seat
+	c.began = when
+	c.from = from
+	c.to = to
 
 # MARK: words on top
 class Over extends Control:
@@ -517,10 +538,25 @@ class FaceCam extends Control:
 		var dark := Kit.mat(Color("1d1722"))
 		var skin := Kit.mat(Color("51475c"))
 		var pale := Kit.mat(Color("f2e9df"))
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var half := SphereMesh.new()
+		half.radius = 1.0
+		half.height = 1.0
+		half.is_hemisphere = true
+		half.radial_segments = 28
+		half.rings = 10
 		for k in [-1.0, 1.0]:
 			eyes.append(Kit.ball(h, Vector3(0.17 * k, 0.05, 0.372), Vector3(0.1, 0.11, 0.065), white))
 			pupils.append(Kit.ball(h, Vector3(0.16 * k, 0.045, 0.424), Vector3(0.05, 0.06, 0.03), dark))
-			lids.append(Kit.ball(h, Vector3(0.17 * k, 0.05, 0.37), Vector3(0.112, 0.122, 0.092), skin))
+			var lid := Node3D.new() # half a shell that turns down over the eye
+			h.add_child(lid)
+			lid.position = Vector3(0.17 * k, 0.05, 0.37)
+			lid.scale = Vector3(0.112, 0.122, 0.092)
+			var shell_ := MeshInstance3D.new()
+			shell_.mesh = half
+			shell_.material_override = skin
+			lid.add_child(shell_)
+			lids.append(shell_)
 			brows.append(Kit.box(h, Vector3(0.18 * k, 0.22, 0.37), Vector3(0.18, 0.04, 0.05), pale))
 			corners.append(Kit.ball(h, Vector3(0.09 * k, -0.2, 0.455), Vector3(0.018, 0.018, 0.015), dark))
 		mouth = Kit.ball(h, Vector3(0, -0.205, 0.45), Vector3(0.09, 0.012, 0.035), Kit.mat(Color("3a1424")))
@@ -537,7 +573,7 @@ class FaceCam extends Control:
 		lens.fov = 41
 		port.add_child(lens)
 		var shader := Shader.new()
-		shader.code = "shader_type canvas_item; uniform vec2 px = vec2(300.0, 236.0); uniform float r = 26.0; void fragment() { vec2 d = abs(UV - 0.5) * px - (px * 0.5 - r); float a = length(max(d, vec2(0.0))) - r; COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0 - smoothstep(-1.0, 0.5, a)); }"
+		shader.code = "shader_type canvas_item; uniform vec2 px = vec2(300.0, 236.0); uniform float r = 26.0; void fragment() { vec2 d = abs(UV - 0.5) * px - (px * 0.5 - r); float a = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r; COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0 - smoothstep(-1.0, 0.5, a)); }"
 		mask.shader = shader
 		view.texture = port.get_texture()
 		view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -637,9 +673,9 @@ class FaceCam extends Control:
 			pupils[i].position = Vector3(0.16 * k + glance, 0.045 - glance * 0.4, 0.424)
 			pupils[i].scale = Vector3(0.05, 0.06, 0.03) * (0.8 if now.eye > 1.15 else 1.0)
 			pupils[i].scale.z = 0.03
-			lids[i].position.y = 0.05 + 0.2 * (1 - shut)
-			lids[i].visible = shut > 0.1
-			brows[i].position.y = 0.215 + now.brow + (now.odd if i == 1 else 0.0) + loud * 0.012
+			lids[i].rotation.x = lerpf(-1.25, 1.3, shut)
+			lids[i].get_parent().scale = Vector3(0.112, 0.122, 0.092) * maxf(1, now.eye)
+			brows[i].position.y = 0.2 + now.brow + (now.odd if i == 1 else 0.0) + loud * 0.012
 			brows[i].rotation.z = -now.tilt * k
 			corners[i].position = Vector3((0.085 + 0.012 * absf(now.smile) - 0.02 * open) * k, -0.2 + 0.024 * now.smile, 0.452)
 		mouth.scale = Vector3(0.085 - 0.012 * open, 0.012 + 0.062 * open, 0.035)

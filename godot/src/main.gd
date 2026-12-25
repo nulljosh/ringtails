@@ -135,6 +135,7 @@ func _process(dt: float) -> void:
 		get_tree().quit(1)
 		return
 	dt = minf(dt, 0.05)
+	if film and "beat" in film: dt = film.beat # to the last decimal, or a crowd goes another way than it did in rehearsal
 	if film: film.tick(self, dt)
 	if net.on: net.run(dt)
 	else: tick(dt)
@@ -444,6 +445,7 @@ func carry_on(p: Dictionary) -> void:
 	crew_round = p.get("crew_round", 0)
 	extras = p.get("extras", extras).duplicate()
 	tally = p.get("tally", tally).duplicate(true)
+	if crews.size() != by_seat.size(): crews = [] # somebody new made it uneven, so everyone for themselves
 	round_no = p.no
 	rounds = p.rounds
 	bag = p.bag.duplicate()

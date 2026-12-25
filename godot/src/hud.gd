@@ -354,7 +354,7 @@ func extras(w: float, h: float, s: float) -> void: # one at a time, then who won
 	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.72))
 	words("Extra prizes", w / 2, 84, 80, GOLD)
 	for i in main.extras.size():
-		var t := s - 0.5 - i * 2.8
+		var t: float = s - 0.5 - i * 2.8
 		if t < 0: continue
 		var k := pop(t)
 		var key: String = main.extras[i]

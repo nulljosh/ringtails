@@ -6,7 +6,7 @@ class_name Online extends Node
 # Messages go through a small relay (site/room.js), so there's nothing to set up at home.
 const HOME := "ringtails.jaybulb.com"
 const LETTERS := "BCDFGHJKLMNPRSTVWXZ" # no vowels, so no rude words, and nothing that looks like a number
-const PLAY := 2 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
+const PLAY := 3 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
 const READY := 8 # seen enough of the practice
 const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0

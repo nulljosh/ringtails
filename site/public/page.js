@@ -8,6 +8,11 @@ game.addEventListener("load", () => {
   if (!w.location.pathname.startsWith("/play")) return;
   w.addEventListener("wheel", e => e.stopImmediatePropagation(), { capture: true, passive: true }); // the game has no use for it, so it scrolls the page
   for (const e of ["pointerdown", "keydown", "touchstart"]) w.addEventListener(e, () => { used = true; }, { capture: true, passive: true });
+  const d = w.document, look = d.createElement("style");
+  look.textContent = "#status-progress{appearance:none;-webkit-appearance:none;height:8px;border:0;border-radius:4px;overflow:hidden;background:rgb(255 255 255/.16)}#status-progress::-webkit-progress-bar{background:none}#status-progress::-webkit-progress-value{background:#ffc52e;border-radius:4px}#status-progress::-moz-progress-bar{background:#ffc52e}";
+  d.head.append(look);
+  const ready = () => { if (d.getElementById("status")) return false; root.classList.add("ready"); return true; }; // the engine takes its loading screen away when the game is up
+  if (!ready()) new MutationObserver((_, o) => { if (ready()) o.disconnect(); }).observe(d.body, { childList: true });
   const next = w.requestAnimationFrame.bind(w); // until somebody plays, it rests while it is off the screen
   w.requestAnimationFrame = f => near || used ? next(f) : held.push(f);
 });

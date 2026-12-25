@@ -8,11 +8,13 @@ a { color: inherit; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.hero { position: relative; height: calc(100vh - 64px); height: calc(100svh - 64px); min-height: 480px; background: #0b1533; overflow: hidden; }
+.hero { position: relative; height: 100vh; height: 100svh; min-height: 480px; background: #0b1533; overflow: hidden; }
 .hero iframe { display: block; width: 100%; height: 100%; border: 0; }
 .tap, .leave { display: none; border: 0; cursor: pointer; }
 @media (hover: none) and (pointer: coarse) {
-  .tap { display: flex; position: absolute; inset: 0; width: 100%; align-items: flex-end; justify-content: center; padding: 0 0 16px; background: none; }
+  .tap { display: flex; position: absolute; inset: 0; width: 100%; align-items: flex-end; justify-content: center; padding: 0 0 12px; background: none; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+  .ready .tap { opacity: 1; pointer-events: auto; }
+  .tap .button { height: 44px; padding: 0 20px; font: 400 20px/24px Lilita, sans-serif; }
   .playing .tap { display: none; }
   .playing .leave { display: block; position: fixed; z-index: 11; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 22px; background: rgb(26 17 34 / .6); color: #fff; font: 28px/44px -apple-system, sans-serif; }
   .playing, .playing body { overflow: hidden; }

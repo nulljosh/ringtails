@@ -39,7 +39,11 @@ func thumbs() -> void: # a phone, held sideways, then upright
 	run_for(0.6)
 	poke(0, Vector2(700, 300))
 	poke(0, Vector2(700, 300), false)
-	ok(m.stage == "count", "a tap skips the title card")
+	ok(m.stage == "learn", "a tap skips the title card")
+	poke(0, m.hud.ready_box().get_center())
+	poke(0, Vector2.ZERO, false)
+	run_for(0.7)
+	ok(m.stage == "count" and not m.game.practice, "tapping ready ends the practice")
 	m.set_crowd(2)
 	play("rumble")
 	still()
@@ -138,7 +142,18 @@ func online() -> void: # two computers given the same presses must play the same
 	ok(m.by_seat[1].bot and not m.by_seat[0].bot, "a bot takes over when somebody leaves")
 	m.net.queue = [[false, PackedInt32Array([0, 0, 0, 0, 0, 0]), m.net.check() + 1]]
 	m.net.run(0.02)
-	ok(not m.net.on and m.stage == "lounge", "drifting apart from the host is noticed")
+	ok(m.net.on and m.net.astray, "drifting apart from the host is noticed, and doesn't end the party")
+	var page := {start = 5, crowd = 4, order = [1, 2], party = {no = 2, rounds = 5, bag = ["rumble", "spin"], game = "crumble", twist = "", points = [9, 4, 12, 6]}}
+	ends = []
+	for again in 2: # two devices that don't agree, sent the same page by the host
+		run_for(0.5 + again)
+		m.net.queue = [page.duplicate(true)]
+		m.net.run(0.02)
+		if again == 0: ok(not m.net.astray and m.stage == "card" and m.round_no == 2 and m.by_seat.map(func(r): return int(r.points)) == [9, 4, 12, 6], "the next game puts a drifted device right")
+		for i in 2400: m.net.step(false, PackedInt32Array([100, 0, int(i % 90 == 0), 0, 100, m.net.READY if i == 200 else 0]))
+		ends.append(m.net.check())
+	ok(ends[0] == ends[1] and m.round_no >= 2, "and from there they play the same party again")
+	m.net.leave()
 	m.net.me = 1 # now as the host, with nobody on the line
 	m.net.hosting = true
 	m.net.on = true

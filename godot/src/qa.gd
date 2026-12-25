@@ -28,6 +28,24 @@ func drag(i: int, at: Vector2) -> void:
 	e.index = i
 	e.position = at
 	m._input(e)
+func mouse(at: Vector2) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = at
+	e.pressed = true
+	m._input(e)
+func clicks() -> void: # only a mouse, from the lobby into a game
+	m.set_touchy(false)
+	m.humans = []
+	m.lounge()
+	mouse(m.hud.start_box().get_center())
+	ok(m.humans == [0] and m.stage == "card", "one click joins and starts")
+	run_for(0.6)
+	mouse(Vector2(700, 300))
+	ok(m.stage == "learn", "a click skips the title card")
+	mouse(m.hud.ready_box().get_center())
+	run_for(0.7)
+	ok(m.stage != "learn", "a click on Ready starts the game")
 func thumbs() -> void: # a phone, held sideways, then upright
 	m.humans = []
 	m.lounge()
@@ -119,6 +137,7 @@ func run(main, args) -> void:
 	elif args.size() > i + 2 and args[i] == "balance": balance(int(args[i + 1]), args[i + 2].split(","))
 	else:
 		rules()
+		clicks()
 		thumbs()
 		ok(m.sound.log.has("land") and (m.sound.log.has("step") or m.sound.log.has("step2")), "people hear their own feet")
 		online()

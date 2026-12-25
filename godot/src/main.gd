@@ -238,6 +238,12 @@ func finger(i: int, at: Vector2) -> void:
 		thumb_from = at
 		thumb_at = at
 		if stage == "lounge" and not net.on: join(TOUCH)
+func click(at: Vector2) -> void: # a mouse gets through every screen between games too
+	if paused or hud.poke(at): return
+	match stage:
+		"lounge": if hud.start_box().grow(6).has_point(at) and not net.looking: onward()
+		"learn": if hud.ready_box().grow(16).has_point(at): onward()
+		"card", "scores", "podium": onward()
 func quit() -> void:
 	if net.sock or net.looking: net.leave()
 	else: lounge()
@@ -272,7 +278,7 @@ func _input(e: InputEvent) -> void:
 					get_viewport().set_input_as_handled() # or the box starts with a G in it
 			KEY_0: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touchy: hud.poke(e.position)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touchy: click(e.position)
 	elif e is InputEventScreenTouch:
 		if e.pressed: finger(e.index, e.position)
 		else:

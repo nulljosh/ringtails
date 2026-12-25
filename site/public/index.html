@@ -16,38 +16,31 @@
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<header class="hero">
-  <video id="film" poster="/media/hero.jpg" src="/media/hero.mp4" autoplay muted loop playsinline aria-hidden="true"></video>
-  <div class="pitch">
-    <h1>Ringtails</h1>
-    <p>Eight animals in somebody else's house. Play with friends on any phone or computer.</p>
-    <div class="row">
-      <a class="button play" href="/play/">Play in your browser</a>
-      <button class="button quiet" id="watch" type="button">Watch the trailer</button>
-    </div>
-    <p class="small desk">Free, nothing to install.</p>
-    <p class="small touch">Free. Hold your phone sideways.</p>
-  </div>
+<header class="hero" id="play">
+  <h1 class="unseen">Ringtails, a party game for 1 to 8 players</h1>
+  <iframe id="game" title="Ringtails, the game" allow="autoplay; fullscreen; gamepad; clipboard-write; web-share; screen-wake-lock"></iframe>
+  <button class="tap" type="button" aria-label="Tap to play"><span class="button gold">Tap to play</span></button>
+  <button class="leave" type="button" aria-label="Back to the page">&times;</button>
 </header>
 <main>
   <section>
     <h2>Nine quick games.</h2>
     <p class="lead">No board and no turns. Everybody runs, jumps and shoves at the same time. Each game starts with a short practice, and bots fill the empty seats.</p>
     <ul class="games">
-      <li><img src="/media/rumble.jpg" alt="Animals shoving each other on a round table covered in jam" width="960" height="540" loading="lazy"><h3>Table Rumble</h3><p>Shove everybody off. The table keeps shrinking.</p></li>
-      <li><img src="/media/crumble.jpg" alt="Animals running over coloured tiles with holes opening up" width="960" height="540" loading="lazy"><h3>Crumbly Floor</h3><p>Tiles crack, then drop. Don't stand still.</p></li>
-      <li><img src="/media/snacks.jpg" alt="Animals carrying snacks towards an open window" width="960" height="540" loading="lazy"><h3>Snack Grab</h3><p>Run snacks to the window, or rob whoever has some.</p></li>
-      <li><img src="/media/lights.jpg" alt="Animals tiptoeing past the homeowner to the fridge" width="960" height="540" loading="lazy"><h3>Lights On</h3><p>Tiptoe to the fridge. Freeze when they look.</p></li>
-      <li><img src="/media/alarm.jpg" alt="An animal with a ringing alarm clock over its head" width="960" height="540" loading="lazy"><h3>Hot Alarm</h3><p>Got the clock? Give it to somebody else, fast.</p></li>
-      <li><img src="/media/spin.jpg" alt="Animals jumping over two spinning mops" width="960" height="540" loading="lazy"><h3>Mop Spin</h3><p>Jump the mops. They only speed up.</p></li>
-      <li><img src="/media/paint.jpg" alt="A floor half covered in eight colours of paint" width="960" height="540" loading="lazy"><h3>Paint the Floor</h3><p>Your feet are wet paint. Cover the most floor.</p></li>
-      <li><img src="/media/doughnut.jpg" alt="Animals chasing the one holding a golden doughnut" width="960" height="540" loading="lazy"><h3>Golden Doughnut</h3><p>Hold it for ten seconds while everyone comes for you.</p></li>
-      <li><img src="/img/hide.jpg" alt="Animals covered in paint, hiding on rugs of the same colour" width="960" height="540" loading="lazy"><h3>Paint and Hide</h3><p>Get painted, find a rug that matches, hold still.</p></li>
+      <li style="--c: #ff5a4d"><h3>Table Rumble</h3><p>Shove everybody off. The table keeps shrinking.</p></li>
+      <li style="--c: #ff8f2e"><h3>Crumbly Floor</h3><p>Tiles crack, then drop. Don't stand still.</p></li>
+      <li style="--c: #ffc52e"><h3>Snack Grab</h3><p>Run snacks to the window, or rob whoever has some.</p></li>
+      <li style="--c: #3d9bff"><h3>Lights On</h3><p>Tiptoe to the fridge. Freeze when they look.</p></li>
+      <li style="--c: #ff86c0"><h3>Hot Alarm</h3><p>Got the clock? Give it to somebody else, fast.</p></li>
+      <li style="--c: #2ed6c8"><h3>Mop Spin</h3><p>Jump the mops. They only speed up.</p></li>
+      <li style="--c: #4fd16b"><h3>Paint the Floor</h3><p>Your feet are wet paint. Cover the most floor.</p></li>
+      <li style="--c: #ffd84a"><h3>Golden Doughnut</h3><p>Hold it for ten seconds while everyone comes for you.</p></li>
+      <li style="--c: #c56bff"><h3>Paint and Hide</h3><p>Get painted, find a rug that matches, hold still.</p></li>
     </ul>
   </section>
   <section class="pair">
-    <figure><img src="/media/pie.jpg" alt="A pie flying at the animals still on the table" width="960" height="540" loading="lazy"><figcaption><h3>Knocked out? Throw pies.</h3><p>Losing early means you get to aim at whoever is left.</p></figcaption></figure>
-    <figure><img src="/media/soda.jpg" alt="A burst soda can and a big pink splat on the table" width="960" height="540" loading="lazy"><figcaption><h3>Never shake the soda.</h3><p>Shove a can and it fizzes, spins off and blows up on somebody.</p></figcaption></figure>
+    <div><h3>Knocked out? Throw pies.</h3><p>Losing early means you get to aim at whoever is left.</p></div>
+    <div><h3>Never shake the soda.</h3><p>Shove a can and it fizzes, spins off and blows up on somebody.</p></div>
   </section>
   <section>
     <h2>Any phone. Any computer. One party.</h2>
@@ -68,7 +61,7 @@
   </section>
   <section class="end" id="get">
     <h2>Somebody left the window open.</h2>
-    <a class="button play" href="/play/">Play in your browser</a>
+    <div class="row"><a class="button gold" href="#play">Play</a><button class="button quiet" id="watch" type="button">Watch the trailer</button></div>
     <p class="small">Or download it for <a href="https://github.com/nulljosh/ringtails/releases/latest/download/Ringtails-mac.zip">Mac</a>, <a href="https://github.com/nulljosh/ringtails/releases/latest/download/Ringtails-windows.zip">Windows</a> or <a href="https://github.com/nulljosh/ringtails/releases/latest/download/Ringtails-linux.zip">Linux</a>. Free, no account.</p>
     <p class="small">It's early. If something breaks, <a href="https://github.com/nulljosh/ringtails/issues">tell me on GitHub</a>.</p>
   </section>
@@ -76,22 +69,15 @@
 <footer>
   <div class="story"><img src="/icon.svg" alt="" width="88" height="88" loading="lazy"><div><h2>They're still in there.</h2><p>Eight animals, one living room, and nobody upstairs has noticed the missing doughnut.</p></div></div>
   <nav class="dir" aria-label="Footer">
-    <div><h3>Play</h3><a href="/play/">In your browser</a><a href="#get">Download</a><a href="/media/trailer.mp4">Trailer</a><a href="#controls">Controls</a></div>
+    <div><h3>Play</h3><a href="#play">Right here</a><a href="/play/">Full window</a><a href="#get">Download</a><a href="/media/trailer.mp4">Trailer</a><a href="#controls">Controls</a></div>
     <div><h3>Inside</h3><a href="https://github.com/nulljosh/ringtails">Source</a><a href="https://github.com/nulljosh/ringtails/releases">What&rsquo;s new</a><a href="https://github.com/nulljosh/ringtails/issues">Report a problem</a></div>
     <div><h3>Project</h3><a href="https://scold.jaybulb.com">Scold, the studio</a><a href="https://lanternjack.jaybulb.com">Lantern Jack</a><a href="/privacy">Privacy</a><a href="https://jaybulb.com">Jaybulb</a></div>
   </nav>
   <p class="meta">Ringtails v2.0.0 &middot; MIT License &middot; &copy; 2026 Joshua Trommel &middot; Made with <span>&hearts;</span> in Vancouver, BC</p>
-  <div class="heads" aria-hidden="true"><svg viewBox="-24 -40 48 63"><circle cx="-15" cy="-14" r="8.5" fill="#1a1122"/><circle cx="-15" cy="-14" r="5.5" fill="#8d8795"/><circle cx="15" cy="-14" r="8.5" fill="#1a1122"/><circle cx="15" cy="-14" r="5.5" fill="#8d8795"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#ff5a4d"/><circle cx="0" cy="0" r="16.5" fill="#8d8795"/><circle cx="-8" cy="-2" r="7" fill="#1a1122"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="7" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="0" cy="7" r="3.4" fill="#1a1122"/></svg><svg viewBox="-24 -40 48 63"><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#3d9bff"/><circle cx="0" cy="0" r="16.5" fill="#2f3a56"/><circle cx="-6" cy="0" r="8.5" fill="#fff6e6"/><circle cx="6" cy="0" r="8.5" fill="#fff6e6"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><path d="M-8 5H8L0 13Z" fill="#ff9d2e"/></svg><svg viewBox="-24 -40 48 63"><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#ffc52e"/><circle cx="0" cy="0" r="16.5" fill="#ffd84a"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><path d="M-8 5H8L0 13Z" fill="#ff9d2e"/></svg><svg viewBox="-24 -40 48 63"><circle cx="-15" cy="-14" r="8.5" fill="#1a1122"/><circle cx="-15" cy="-14" r="5.5" fill="#9a6440"/><circle cx="15" cy="-14" r="8.5" fill="#1a1122"/><circle cx="15" cy="-14" r="5.5" fill="#9a6440"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#4fd16b"/><circle cx="0" cy="0" r="16.5" fill="#9a6440"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="0" cy="7" r="3.4" fill="#1a1122"/></svg><svg viewBox="-24 -40 48 63"><path d="M-22 -4L-19 -27L-4 -16Z" fill="#1a1122"/><path d="M-19 -4L-18 -21L-7 -16Z" fill="#5b5668"/><path d="M22 -4L19 -27L4 -16Z" fill="#1a1122"/><path d="M19 -4L18 -21L7 -16Z" fill="#5b5668"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#c56bff"/><circle cx="0" cy="0" r="16.5" fill="#5b5668"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="0" cy="7" r="3.4" fill="#ff9db4"/></svg><svg viewBox="-24 -40 48 63"><path d="M-22 -4L-19 -27L-4 -16Z" fill="#1a1122"/><path d="M-19 -4L-18 -21L-7 -16Z" fill="#f07a2c"/><path d="M22 -4L19 -27L4 -16Z" fill="#1a1122"/><path d="M19 -4L18 -21L7 -16Z" fill="#f07a2c"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#ff8f2e"/><circle cx="0" cy="0" r="16.5" fill="#f07a2c"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="0" cy="7" r="3.4" fill="#1a1122"/></svg><svg viewBox="-24 -40 48 63"><circle cx="-11" cy="-15" r="9.5" fill="#1a1122"/><circle cx="-11" cy="-15" r="7.5" fill="#6cc24a"/><circle cx="11" cy="-15" r="9.5" fill="#1a1122"/><circle cx="11" cy="-15" r="7.5" fill="#6cc24a"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#2ed6c8"/><circle cx="0" cy="0" r="16.5" fill="#6cc24a"/><circle cx="-11" cy="-15" r="4" fill="#fff6e6"/><circle cx="-11" cy="-15" r="2.2" fill="#1a1122"/><circle cx="11" cy="-15" r="4" fill="#fff6e6"/><circle cx="11" cy="-15" r="2.2" fill="#1a1122"/><path d="M-8 7H8" stroke="#1a1122" stroke-width="2.2"/></svg><svg viewBox="-24 -40 48 63"><path d="M-8 -12L-11 -33" stroke="#1a1122" stroke-width="12" stroke-linecap="round"/><path d="M-8 -12L-11 -32" stroke="#f6efe9" stroke-width="7" stroke-linecap="round"/><path d="M8 -12L11 -33" stroke="#1a1122" stroke-width="12" stroke-linecap="round"/><path d="M8 -12L11 -32" stroke="#f6efe9" stroke-width="7" stroke-linecap="round"/><circle cx="0" cy="0" r="22" fill="#1a1122"/><circle cx="0" cy="0" r="20" fill="#ff86c0"/><circle cx="0" cy="0" r="16.5" fill="#f6efe9"/><circle cx="-8" cy="-2" r="4" fill="#fff6e6"/><circle cx="-8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="8" cy="-2" r="4" fill="#fff6e6"/><circle cx="8" cy="-2" r="2.2" fill="#1a1122"/><circle cx="0" cy="7" r="3.4" fill="#ff9db4"/></svg></div>
+  <div class="yard" aria-hidden="true"><canvas></canvas></div>
 </footer>
 <dialog id="cinema" aria-label="Ringtails trailer"><video id="trailer" src="/media/trailer.mp4" poster="/media/og.jpg" preload="none" controls playsinline></video><form method="dialog"><button class="button quiet">Close</button></form></dialog>
-<script>
-const film = document.getElementById("film"), cinema = document.getElementById("cinema"), trailer = document.getElementById("trailer");
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const calm = () => still.matches ? film.pause() : film.play().catch(() => {});
-still.addEventListener("change", calm); calm();
-document.getElementById("watch").onclick = () => { cinema.showModal(); film.pause(); trailer.currentTime = 0; trailer.play().catch(() => {}); };
-cinema.addEventListener("close", () => { trailer.pause(); calm(); });
-cinema.addEventListener("click", e => { if (e.target === cinema) cinema.close(); });
-</script>
+<script src="/yard.js" defer></script>
+<script src="/page.js" defer></script>
 </body>
 </html>

@@ -32,7 +32,7 @@
 <main>
   <section>
     <h2>Nine quick games.</h2>
-    <p class="lead">No board and no turns. Everybody runs, jumps and shoves at the same time. Each game starts with a short practice, and bots fill the empty seats.</p>
+    <p class="lead">Everybody plays at the same time, so nobody waits for a turn. Between games you all race down the hallway to pick the next one. Once a night you split into two crews, and there are extra prizes at the end for the biggest bully and the best shot.</p>
     <ul class="games">
       <li><img src="/media/rumble.jpg" alt="Animals shoving each other on a round table covered in jam" width="960" height="540" loading="lazy"><h3>Table Rumble</h3><p>Shove everybody off. The table keeps shrinking.</p></li>
       <li><img src="/media/crumble.jpg" alt="Animals running over coloured tiles with holes opening up" width="960" height="540" loading="lazy"><h3>Crumbly Floor</h3><p>Tiles crack, then drop. Don't stand still.</p></li>
@@ -44,6 +44,11 @@
       <li><img src="/media/doughnut.jpg" alt="Animals chasing the one holding a golden doughnut" width="960" height="540" loading="lazy"><h3>Golden Doughnut</h3><p>Hold it for ten seconds while everyone comes for you.</p></li>
       <li><img src="/img/hide.jpg" alt="Animals covered in paint, hiding on rugs of the same colour" width="960" height="540" loading="lazy"><h3>Paint and Hide</h3><p>Get painted, find a rug that matches, hold still.</p></li>
     </ul>
+  </section>
+  <section id="how">
+    <h2>How to win.</h2>
+    <p class="lead">By a raccoon who has won it once. Three minutes, sound on.</p>
+    <video id="guide" class="guide" src="/media/guide.mp4" poster="/media/guide.jpg" preload="none" controls playsinline aria-label="How to win Ringtails, told by Biscuit the raccoon"></video>
   </section>
   <section class="pair">
     <figure><img src="/media/pie.jpg" alt="A pie flying at the animals still on the table" width="960" height="540" loading="lazy"><figcaption><h3>Knocked out? Throw pies.</h3><p>Losing early means you get to aim at whoever is left.</p></figcaption></figure>
@@ -82,6 +87,7 @@ const calm = () => still.matches ? film.pause() : film.play().catch(() => {});
 still.addEventListener("change", calm); calm();
 document.getElementById("watch").onclick = () => { cinema.showModal(); film.pause(); trailer.currentTime = 0; trailer.play().catch(() => {}); };
 cinema.addEventListener("close", () => { trailer.pause(); calm(); });
+document.getElementById("guide").addEventListener("play", () => film.pause());
 cinema.addEventListener("click", e => { if (e.target === cinema) cinema.close(); });
 </script>
 </body>

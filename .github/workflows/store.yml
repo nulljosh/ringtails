@@ -1,0 +1,98 @@
+name: Store
+# What the App Store needs, not signed: the iPhone and iPad app, the Mac app in Apple's sandbox, and the pictures.
+# The certificates stay on Joshua's Mac: store-sign.py (dotfiles, payment skill) signs these and makes the files to upload.
+on:
+  push: { branches: [store] }
+  workflow_dispatch:
+concurrency: { group: "store-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env: { GV: "4.7.2", ID: com.jaybulb.ringtails }
+jobs:
+  ios:
+    name: iPhone and iPad
+    runs-on: macos-15-intel # Godot's simulator app is Intel, and these Macs are free sooner
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh appstore/godot_mac_ci.sh iOS
+      - name: Build for the App Store
+        run: |
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          A="$RUNNER_TEMP/app.xcarchive"
+          xcodebuild archive -quiet -project godot/export/ios/Ringtails.xcodeproj -scheme Ringtails -configuration Release \
+            -destination generic/platform=iOS -archivePath "$A" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+          mkdir -p out box; ditto "$A/Products/Applications" box/Payload
+          plutil -p box/Payload/*.app/Info.plist; ls box/Payload/*.app; plutil -p box/Payload/*.app/PrivacyInfo.xcprivacy
+          ditto -c -k box out/iOS.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: store-iOS, path: out }
+      - name: Build for the simulator
+        run: |
+          xcodebuild -quiet -project godot/export/ios/Ringtails.xcodeproj -scheme Ringtails -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Run it on an iPhone and an iPad
+        run: |
+          mkdir -p look
+          APP=$(find sim/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          xcrun simctl list devices available | awk '/^--/ {on = /iOS 18/} on' > devices.txt # iOS 26 simulators can't run Intel apps
+          for kind in "iPhone .* Pro " "iPad Air 11"; do
+            line=$(grep -E "$kind" devices.txt | head -1); echo "$line"
+            dev=$(echo "$line" | grep -oE "[0-9A-F-]{36}"); name=$(echo "$kind" | cut -c1-4)
+            xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" > /dev/null
+            xcrun simctl install "$dev" "$APP"
+            xcrun simctl launch "$dev" $ID; sleep 40
+            xcrun simctl io "$dev" screenshot "look/$name-lobby.png"
+            xcrun simctl launch --console-pty --terminate-running-process "$dev" $ID -- --demo > "look/$name.log" 2>&1 &
+            sleep 60; xcrun simctl io "$dev" screenshot "look/$name-demo1.png"
+            sleep 60; xcrun simctl io "$dev" screenshot "look/$name-demo2.png"
+            tail -30 "look/$name.log"; sh appstore/clock_moved.sh "look/$name.log"
+            if grep -E "SCRIPT ERROR|SHADER ERROR" "look/$name.log"; then exit 1; fi
+            xcrun simctl shutdown "$dev"
+          done
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: look, path: look }
+  mac:
+    name: Mac
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh appstore/godot_mac_ci.sh macOS
+      - name: Open it inside the sandbox
+        run: |
+          mkdir -p out/ent box/Payload; ditto -x -k godot/export/Ringtails.zip box/Payload
+          cp appstore/mac.entitlements "out/ent/$ID.MAC.plist"
+          APP=$(ls -d box/Payload/*.app); plutil -p "$APP/Contents/Info.plist"; lipo -archs "$APP"/Contents/MacOS/*
+          codesign --force --options runtime --entitlements appstore/mac.entitlements -s - "$APP"
+          "$APP/Contents/MacOS/$(defaults read "$PWD/$APP/Contents/Info.plist" CFBundleExecutable)" -- --demo > demo.log 2>&1 & p=$!
+          sleep 60; screencapture -x out/mac-demo.png || true; kill -0 $p; kill $p; sleep 1
+          cat demo.log; if grep -E "SCRIPT ERROR|SHADER ERROR" demo.log; then exit 1; fi
+          sh appstore/clock_moved.sh demo.log
+          ditto -c -k box out/macOS.zip
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: store-macOS, path: out }
+  pictures:
+    name: Pictures ${{ matrix.size }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: 2868x1320, flags: "--thumbs --notch" } # iPhone 6.9 inch
+          - { size: 2752x2064, flags: "--thumbs" } # iPad 13 inch
+          - { size: 2880x1800, flags: "" } # Mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+      - run: |
+          timeout 900 xvfb-run -a -s "-screen 0 ${{ matrix.size }}x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution ${{ matrix.size }} --fixed-fps 60 -- --store "$PWD/out" ${{ matrix.flags }} 2>&1 | tee store.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" store.log; then exit 1; fi
+          grep -q "STORE DONE" store.log; file out/*.png
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: "pictures-${{ matrix.size }}", path: out }

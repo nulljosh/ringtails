@@ -29,6 +29,7 @@ var n := 0
 var spare := 0.0
 var quiet := 0.0 # since the host was last heard
 var box := LineEdit.new()
+var web := OS.has_feature("web")
 
 func _init(m) -> void:
 	main = m
@@ -60,7 +61,10 @@ func share() -> void: # phones open their share sheet, computers copy
 		var it := "const u=location.origin+'/play/#%s';" % code
 		if main.touchy: JavaScriptBridge.eval(it + "navigator.share?navigator.share({title:'Ringtails',text:'Join my raccoon party',url:u}).catch(()=>{}):navigator.clipboard.writeText(u)")
 		else: JavaScriptBridge.eval(it + "navigator.clipboard.writeText(u)")
-	else: DisplayServer.clipboard_set(link())
+	else: # the website runs a different build, so a link to it would only turn friends away
+		DisplayServer.clipboard_set("Join my raccoon party. Open Ringtails, tap Join a friend and type %s" % code)
+		main.hud.say("Code copied. Send it to your friends", Hud.GOLD)
+		return
 	if not main.touchy: main.hud.say("Link copied. Send it to your friends", Hud.GOLD)
 func ask() -> void:
 	if OS.has_feature("web"): # the browser's own box, so phones get a keyboard
@@ -68,10 +72,14 @@ func ask() -> void:
 		main.down.clear()
 		if c: join(str(c))
 		return
-	box.position = Vector2(main.hud.size.x / 2 - 205, 390)
+	box.position = Vector2(main.hud.size.x / 2 - 205, 150 if main.touchy else 390) # a phone's keyboard covers the bottom half
 	box.visible = true
 	box.grab_focus()
 	box.edit()
+func never_mind() -> void:
+	box.release_focus()
+	box.visible = false
+	DisplayServer.virtual_keyboard_hide()
 func host() -> void:
 	var c := ""
 	for i in 4: c += LETTERS[randi() % LETTERS.length()]
@@ -144,6 +152,7 @@ func _process(dt: float) -> void:
 		else: take(bytes_to_var(p))
 	if sock and sock.get_ready_state() == WebSocketPeer.STATE_CLOSED:
 		var why := sock.get_close_reason()
+		if sock.get_close_code() == 4009 and not web: why = "They have a different version. Everybody needs the same app, up to date"
 		lost(why if why else "Lost the connection" if me else "Couldn't get online")
 func news(x) -> void: # from the relay
 	if not x is Dictionary: return

@@ -15,10 +15,10 @@ func begin(m) -> void:
 		pictures(m, args.has("--notch"))
 func tick(m, dt: float) -> void:
 	played += dt
-	said += dt
-	if said > 3:
-		said = 0
-		print("DEMO %.1f seconds in, %d frames a second, %s %s" % [played, Engine.get_frames_per_second(), m.stage, m.bag_name])
+	var now := Time.get_ticks_msec() / 1000.0 # real time: a test machine with no graphics chip needs seconds for a frame
+	if now - said > 3:
+		said = now
+		print("DEMO %.2f seconds in after %.0f real ones, %d frames, %s %s" % [played, now, Engine.get_frames_drawn(), m.stage, m.bag_name])
 	match m.stage:
 		"lounge": if m.s > 2: m.party()
 		"scores": if m.s > 4: m.after_scores()

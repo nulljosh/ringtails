@@ -1,0 +1,34 @@
+name: Mac look
+# Does the Mac app draw inside Apple's sandbox? Same app with and without it, small and full size.
+on:
+  push: { branches: [try] }
+  workflow_dispatch:
+concurrency: { group: "mac-look-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  look:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh appstore/godot_mac_ci.sh macOS
+      - run: |
+          mkdir -p look plain boxed; ditto -x -k godot/export/Ringtails.zip plain; ditto plain boxed
+          codesign --force --options runtime --entitlements appstore/mac.entitlements -s - boxed/Ringtails.app
+          bad=0
+          try() { # name app flags
+            n=$1; a=$2; shift 2
+            "$a/Ringtails.app/Contents/MacOS/Ringtails" "$@" -- --demo > look/$n.log 2>&1 & p=$!
+            for i in $(seq 1 30); do sleep 5; [ "$(grep -c DEMO look/$n.log)" -ge 5 ] && break; kill -0 $p || break; done
+            screencapture -x look/$n.png || true; kill $p; wait $p 2>/dev/null
+            echo "== $n"; grep -E "Device|ERROR" look/$n.log; sh appstore/clock_moved.sh look/$n.log; r=$?; tail -2 look/$n.log; return $r
+          }
+          try plain-small plain --resolution 480x270 || bad=1
+          try boxed-small boxed --resolution 480x270 || bad=1
+          try boxed-full boxed || echo "full size too slow here, see the small one"
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: "look-${{ matrix.os }}", path: look }

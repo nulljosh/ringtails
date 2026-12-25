@@ -41,6 +41,7 @@ var arms: Array = []
 var stars := Node3D.new()
 var you := Label3D.new() # people get a name over their head, bots don't
 var blob: MeshInstance3D
+var band: MeshInstance3D # which crew, in a crew round
 var hold := Node3D.new()
 var stride := 0.0
 var smears: Array = []
@@ -163,6 +164,8 @@ func _init(s: int) -> void:
 	hold.position.y = 1.75
 	rig.add_child(hold)
 	blob = Kit.tube(self, Vector3.ZERO, 0.42, 0.42, 0.01, Kit.mat(Color(0, 0, 0, 0.35)), 16)
+	band = Kit.ring(self, Vector3.ZERO, 0.62, 0.86, Kit.mat(Color.WHITE))
+	band.visible = false
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _ear(at: Vector3, r: Vector3, out_: Material, in_: Material) -> Node3D: # welded into the head, so the two parts turn together
@@ -369,6 +372,10 @@ func animate(dt: float, game) -> void:
 	var y: float = game.floor_at(position)
 	blob.visible = y > -50 and position.y >= y - 0.2 and not out
 	blob.position.y = y - position.y + 0.02
+	band.visible = seat < game.main.crews.size() and blob.visible
+	if band.visible:
+		band.material_override = Kit.mat(game.main.colour(self), 0.7)
+		band.position.y = blob.position.y + 0.06
 	var far := clampf(1 - (position.y - y) * 0.2, 0.3, 1)
 	blob.scale = Vector3(far, 1, far)
 	visible = position.y > -20 if out else not (safe > 0 and fmod(clock, 0.16) < 0.06)

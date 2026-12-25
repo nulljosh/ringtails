@@ -42,6 +42,7 @@ kbd { display: inline-block; min-width: 32px; padding: 4px 8px; margin-right: 4p
 footer { display: flex; justify-content: center; gap: 24px; padding: 96px 24px calc(48px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--soft); }
 footer a { text-decoration: none; padding: 12px 0; }
 dialog { margin: auto; padding: 0; border: 0; background: none; width: min(94vw, 160vh); max-width: none; }
+.guide { width: 100%; margin-top: 32px; aspect-ratio: 16 / 9; background: #000; border-radius: 20px; }
 dialog video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 20px; }
 dialog form { text-align: center; margin-top: 16px; }
 dialog::backdrop { background: rgb(8 8 12 / .88); }

@@ -12,6 +12,7 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { gpu: [swiftshader_indirect, swangle_indirect, host] } }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot
@@ -45,6 +46,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: A screen for the emulator to draw on
+        if: matrix.gpu == 'host'
+        run: |
+          sudo timeout 120 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null"
+          (Xvfb :99 -screen 0 1280x1024x24 +extension GLX > /dev/null 2>&1 &); echo DISPLAY=:99 >> $GITHUB_ENV
       - name: Play it on a phone
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -53,10 +59,11 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
+          emulator-options: "-no-snapshot -noaudio -no-boot-anim -gpu ${{ matrix.gpu }} ${{ matrix.gpu != 'host' && '-no-window' || '' }}"
           script: sh tools/android.sh
       - uses: actions/upload-artifact@v4
         if: "!cancelled()"
-        with: { name: android-look, path: look }
+        with: { name: "android-look-${{ matrix.gpu }}", path: look }
       - uses: actions/upload-artifact@v4
         if: "!cancelled()"
-        with: { name: android, path: godot/export/android/Ringtails.apk, if-no-files-found: ignore }
+        with: { name: "android-${{ matrix.gpu }}", path: godot/export/android/Ringtails.apk, if-no-files-found: ignore }

@@ -11,6 +11,7 @@ const READY := 8 # seen enough of the practice
 const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0
 const PACK := 3 # steps in one message
+const SILENT := 12.0 # no word from the host for this long, and it's over
 const GONE := 4 # this person left, a bot has their raccoon
 var main
 var on := false # everything moves by step() while this is true
@@ -38,6 +39,8 @@ var start := 0
 var n := 0
 var spare := 0.0
 var quiet := 0.0 # since the host was last heard
+var last := {} # host: when each guest was last heard
+var tracing := false # the online test prints how things stand
 var box := LineEdit.new()
 var web := OS.has_feature("web")
 
@@ -147,6 +150,7 @@ func hang_up() -> void:
 	queue.clear()
 	pack.clear()
 	heard.clear()
+	last.clear()
 	want = 0
 	go = false
 	told = Vector2i.ZERO
@@ -176,7 +180,7 @@ func lost(why: String) -> void:
 func _process(dt: float) -> void:
 	if sock == null: return
 	sock.poll()
-	quiet += dt
+	quiet += minf(dt, 0.1) # waking up isn't silence
 	while sock and sock.get_available_packet_count() > 0: # reading one can hang up
 		var p := sock.get_packet()
 		quiet = 0
@@ -187,6 +191,9 @@ func _process(dt: float) -> void:
 		var why := sock.get_close_reason()
 		if sock.get_close_code() == 4009: why = "One of you has an older version. Update, then try again"
 		lost(why if why else "Lost the connection" if me else "Couldn't get online")
+	elif sock and on and not hosting: # the host's phone is in a pocket, or their line is down
+		if quiet > SILENT: lost("The host has gone quiet")
+		elif quiet > 2 and quiet - minf(dt, 0.1) <= 2: main.hud.say("Waiting for the host", Hud.GOLD)
 func news(x) -> void: # from the relay
 	if not x is Dictionary: return
 	if x.has("you"):
@@ -216,6 +223,7 @@ func arrived(id: int) -> void:
 func left(id: int) -> void:
 	waiting.erase(id)
 	heard.erase(id)
+	last.erase(id)
 	var i := order.find(id)
 	if i < 0: return
 	order[i] = 0
@@ -246,6 +254,7 @@ func hear(p: PackedByteArray) -> void:
 	if p.size() < 2 or not order.has(int(p[0])): return
 	var x = bytes_to_var(p.slice(1))
 	if not x is PackedInt32Array or x.size() != 3: return
+	last[int(p[0])] = Time.get_ticks_msec()
 	var old: int = heard[int(p[0])][1] if heard.has(int(p[0])) else 0
 	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY)]
 func flush() -> void:
@@ -286,8 +295,9 @@ func step(enter: bool, ins: PackedInt32Array) -> void:
 	if enter: main.advance()
 	main.tick(STEP)
 	if n % 60 == 0 and OS.has_feature("web"): JavaScriptBridge.eval("(window.ringtails=window.ringtails||[]).push('%d %d %s %s');ringtails.length>400&&ringtails.shift()" % [start, n, main.stage, check()])
+	if n % 60 == 0 and tracing: print("STEP %d %d %s %s" % [start, n, main.stage, check()])
 func check() -> int: # the same number on every computer, or they have drifted apart
-	return hash([main.stage, main.s, main.by_seat.map(func(r): return [r.position, r.vel, r.score, r.points])])
+	return hash([main.stage, main.s, main.crews, main.tally, main.by_seat.map(func(r): return [r.position, r.vel, r.score, r.points])])
 func mine() -> Vector2i: # any keys, thumb or gamepad will do
 	var v := Vector2.ZERO
 	for d in [0, 1, 2, main.TOUCH] + Input.get_connected_joypads().map(func(j): return main.PADS + j):
@@ -309,6 +319,7 @@ func lead() -> void:
 		var ins := PackedInt32Array()
 		for id in order:
 			var x: Array = heard.get(id, [Vector2i.ZERO, 0 if id else GONE])
+			if last.has(id) and Time.get_ticks_msec() - last[id] > 3000: x = [Vector2i.ZERO, x[1]] # asleep, so they stop running
 			ins.append_array([x[0].x, x[0].y, x[1]])
 			if heard.has(id): heard[id] = [x[0], 0]
 		var enter := go
@@ -342,7 +353,7 @@ func follow(dt: float) -> void:
 		step(x[0], x[1])
 	var move := mine()
 	tell -= dt
-	if want or (move != told and tell <= 0):
+	if want or (move != told and tell <= 0) or tell < -1: # and once a second regardless, to show we're here
 		post(PackedInt32Array([move.x, move.y, want]))
 		told = move
 		tell = 0.05

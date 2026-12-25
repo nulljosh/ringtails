@@ -65,18 +65,22 @@ func finish() -> void:
 
 # Everything on the field moves here, whatever the game.
 func physics(dt: float) -> void:
-	for r in players: r.step(dt, self)
+	for r in players:
+		r.step(dt, self)
+		if r.grounded and not r.out and r.stun <= 0: main.count("paws", r.seat, Same.size(Vector2(r.vel.x, r.vel.z)) * dt)
 	var live := alive()
 	for i in live.size():
 		var a = live[i]
 		if a.lunge > 0:
 			for b in live:
-				if b == a or a.hit_list.has(b) or b.safe > 0: continue
+				if b == a or a.hit_list.has(b) or b.safe > 0 or main.mates(a, b): continue
 				var d: Vector3 = b.position - a.position
 				if absf(d.y) > 1.3: continue
 				d.y = 0
 				if Same.size(d) < 1.35 + (main.noggin - 1) * 0.4 and (Same.size(d) < 0.5 or Same.dot(Same.unit(d), a.forward) > 0.35):
 					a.hit_list.append(b)
+					main.count("bully", a.seat)
+					main.count("bag", b.seat)
 					var dir: Vector3 = Same.unit((Same.unit(d) + a.forward)) if Same.size(d) > 0.05 else a.forward
 					b.knock(dir * kick * main.punch + Vector3(0, 5.5, 0))
 					main.sound.play("bonk", Same.rnd(0.85, 1.2))
@@ -151,6 +155,7 @@ func grudge(dt: float) -> void:
 			if Same.size(d) < 1.3:
 				r.knock((Same.unit(d) if Same.size(d) > 0.05 else r.forward) * kick * 0.6 + Vector3(0, 5, 0), 0.5)
 				r.mess(p.by.tint)
+				main.count("pies", p.by.seat)
 				main.sound.play("cry_" + r.kind, 0.85)
 				main.shake(0.2)
 func pie(by, to: Vector3) -> void:
@@ -251,7 +256,7 @@ func nearest(r, from: Array):
 	var best = null
 	var far := INF
 	for o in from:
-		if o == r: continue
+		if o == r or main.mates(o, r): continue
 		var d: float = Same.dist(o.position, r.position)
 		if d < far:
 			far = d

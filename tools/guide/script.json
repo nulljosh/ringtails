@@ -1,0 +1,22 @@
+[
+ {"id": "cold", "take": 1, "mood": "worry", "say": "[nervous laugh] Okay, so... that's me. The raccoon, in the party hat. And I just want to say that I am, um, completely in control of this."},
+ {"id": "hello", "take": 1, "mood": "flat", "moods": [[0.3, "happy"], [0.8, "whisper"]], "say": "[sighs] Hi! So this is how to win Ringtails, from somebody who's won it exactly once. I have a trophy and everything. [quietly] I made the trophy."},
+ {"id": "buttons", "take": 1, "mood": "calm", "moods": [[0.8, "shock"]], "say": "Okay, lesson one. You run, you jump, and you shove. That's it, that's the whole game. My grandma learned it in ten seconds, and then she put me through a bookcase."},
+ {"id": "middle", "take": 2, "mood": "smug", "say": "So on the table, you let everybody else fight by the edge. You stay in the middle, and you look busy. [chuckles] That's also how I got through school."},
+ {"id": "pies", "take": 2, "mood": "happy", "moods": [[0.6, "smug"]], "say": "And if you do get knocked off, you're not even out! They give you pies. [laughs] Nobody should have given me pies."},
+ {"id": "floor", "take": 2, "mood": "worry", "say": "Lesson two. This floor is more of a suggestion. Red tiles are about to drop, so you keep moving, and you do not stand around admiring the floor."},
+ {"id": "pickles", "take": 3, "mood": "shock", "moods": [[0.5, "flat"]], "say": "[gasps] Pickles! Oh no. [sighs] Pickles was admiring the floor."},
+ {"id": "lights", "take": 3, "mood": "whisper", "moods": [[0.75, "shock"]], "say": "[whispers] Okay, lesson three. When the homeowner wakes up, you freeze. You don't breathe. You don't wave. I waved.", "gain": 0.5},
+ {"id": "clock", "take": 3, "mood": "calm", "moods": [[0.45, "shock"]], "say": "Also, if somebody runs up and hands you a clock, that is not a present. You give that to somebody you love, immediately."},
+ {"id": "boom", "take": 3, "mood": "happy", "say": "[laughs] Sorry, Waffles! Oh, he looks so surprised."},
+ {"id": "mop", "take": 4, "mood": "calm", "moods": [[0.55, "worry"]], "say": "Lesson four, the mop. You jump the mop. And the mop never gets tired, but I do, because I had, what, eleven sandwiches?"},
+ {"id": "snacks", "take": 4, "mood": "happy", "moods": [[0.45, "smug"]], "say": "Speaking of which! You get points for carrying snacks to the window. Or, and this is the pro move, you let somebody else carry them, and you just... borrow them."},
+ {"id": "soda", "take": 4, "mood": "calm", "moods": [[0.5, "flat"]], "say": "Oh, and never shake the soda. [long pause] Okay, who shook the soda?"},
+ {"id": "heads", "take": 5, "mood": "flat", "say": "And sometimes everybody gets an enormous head. [deadpan] I don't know why. I've stopped asking."},
+ {"id": "rug", "take": 5, "mood": "whisper", "say": "Now this one's my favourite. You get covered in paint, you find a rug that matches, you stand very still, and you think, I am a rug. I have always been a rug."},
+ {"id": "friends", "take": 5, "mood": "happy", "moods": [[0.85, "whisper"]], "say": "And you can play with anybody, on any phone or computer. You just send them four letters. And if you don't have friends, you press Play online, and you get some! [quietly] That's how I met Pickles."},
+ {"id": "last", "take": 6, "mood": "worry", "say": "Okay, okay. Last game, and it's worth double. All I have to do is hold this doughnut for ten seconds. That's fine! I've been holding a grudge since I was four."},
+ {"id": "mine", "take": 6, "mood": "shock", "say": "No! Get off! Get off, that's my doughnut!"},
+ {"id": "win", "take": 6, "mood": "happy", "say": "[laughs] Yes! That's twice! That's twice now! Somebody call my mom!"},
+ {"id": "bye", "take": 6, "mood": "happy", "say": "Anyway! Ringtails is free, and it runs right in your browser. There's eight of us in somebody's living room, so, you know, come over. Bring snacks. Okay, bye!"}
+]

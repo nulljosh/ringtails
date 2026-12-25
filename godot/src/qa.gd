@@ -39,7 +39,11 @@ func thumbs() -> void: # a phone, held sideways, then upright
 	run_for(0.6)
 	poke(0, Vector2(700, 300))
 	poke(0, Vector2(700, 300), false)
-	ok(m.stage == "count", "a tap skips the title card")
+	ok(m.stage == "learn", "a tap skips the title card")
+	poke(0, m.hud.ready_box().get_center())
+	poke(0, Vector2.ZERO, false)
+	run_for(0.7)
+	ok(m.stage == "count" and not m.game.practice, "tapping ready ends the practice")
 	m.set_crowd(2)
 	play("rumble")
 	still()
@@ -91,6 +95,11 @@ func thumbs() -> void: # a phone, held sideways, then upright
 	key(KEY_W, true)
 	key(KEY_W, false)
 	ok(not m.touchy, "a key puts the thumbs away")
+	poke(0, Vector2(700, 300))
+	ok(m.touchy, "a tap brings them back")
+	poke(0, Vector2(700, 300), false)
+	pad(JOY_BUTTON_A)
+	ok(not m.touchy, "a gamepad button puts them away too")
 func run_for(secs: float) -> void:
 	for i in int(secs * 60): m.tick(1 / 60.0)
 func play(file: String) -> void:
@@ -111,6 +120,7 @@ func run(main, args) -> void:
 	else:
 		rules()
 		thumbs()
+		ok(m.sound.log.has("land") and (m.sound.log.has("step") or m.sound.log.has("step2")), "people hear their own feet")
 		online()
 	finish()
 func online() -> void: # two computers given the same presses must play the same party
@@ -133,7 +143,18 @@ func online() -> void: # two computers given the same presses must play the same
 	ok(m.by_seat[1].bot and not m.by_seat[0].bot, "a bot takes over when somebody leaves")
 	m.net.queue = [[false, PackedInt32Array([0, 0, 0, 0, 0, 0]), m.net.check() + 1]]
 	m.net.run(0.02)
-	ok(not m.net.on and m.stage == "lounge", "drifting apart from the host is noticed")
+	ok(m.net.on and m.net.astray, "drifting apart from the host is noticed, and doesn't end the party")
+	var page := {start = 5, crowd = 4, order = [1, 2], party = {no = 2, rounds = 5, bag = ["rumble", "spin"], game = "crumble", twist = "", points = [9, 4, 12, 6]}}
+	ends = []
+	for again in 2: # two devices that don't agree, sent the same page by the host
+		run_for(0.5 + again)
+		m.net.queue = [page.duplicate(true)]
+		m.net.run(0.02)
+		if again == 0: ok(not m.net.astray and m.stage == "card" and m.round_no == 2 and m.by_seat.map(func(r): return int(r.points)) == [9, 4, 12, 6], "the next game puts a drifted device right")
+		for i in 2400: m.net.step(false, PackedInt32Array([100, 0, int(i % 90 == 0), 0, 100, m.net.READY if i == 200 else 0]))
+		ends.append(m.net.check())
+	ok(ends[0] == ends[1] and m.round_no >= 2, "and from there they play the same party again")
+	m.net.leave()
 	m.net.me = 1 # now as the host, with nobody on the line
 	m.net.hosting = true
 	m.net.on = true
@@ -339,6 +360,8 @@ func rules() -> void:
 		var says: Dictionary = {"Moon Gravity": a.position.y > 2.2, "Zoomies": a.vel.x > 8, "Slippery Paws": a.vel.x < 4, "Mega Shove": m.punch > 1, "Big Heads": a.head.scale.x > 1.4}
 		ok(says[x], "twist %s works" % x)
 	m.twisted("")
+	evening()
+	play("rumble")
 	key(KEY_ESCAPE, true)
 	ok(m.paused, "ESC pauses")
 	key(KEY_BACKSPACE, true)
@@ -374,6 +397,77 @@ func rules() -> void:
 	ok(m.stage == "card" and not m.paused, "and START carries on from there")
 	m.lounge()
 
+func evening() -> void: # the hallway, crews and extra prizes
+	var was: int = m.crowd
+	m.set_crowd(4)
+	m.rounds = 5
+	m.party()
+	ok(m.extras.size() == 2 and m.crew_round > 1 and m.crew_round < 5 and m.bag.size() == 8, "a party picks its extra prizes and its crew round")
+	still()
+	for r in m.by_seat: r.points = [9, 7, 5, 2][r.seat]
+	m.crew_round = 4
+	m.round_no = 1
+	m.enter("scores")
+	m.after_scores()
+	ok(m.stage == "hall" and m.game.doors.size() == 3, "after the scores comes the hallway")
+	var a = m.by_seat[0]
+	var b = m.by_seat[1]
+	m.by_seat[2].bot = true
+	m.by_seat[2].brain = {to = 0, off = Vector3.ZERO, lag = 99.0}
+	m.by_seat[2].position = m.game.doors[2].at
+	a.position = m.game.doors[0].at
+	b.position = m.game.doors[1].at
+	ok(m.game.votes(0) == 3 and m.game.votes(2) == 1 and m.game.votes(1) == 3, "a person counts for three bots")
+	var want: String = m.game.doors[1].game
+	m.game.t = m.game.LONG - 0.05
+	run_for(0.2)
+	ok(m.game.pick == want, "a tie goes to whoever is behind")
+	run_for(1.5)
+	ok(m.stage == "card" and m.bag_name == want and not m.bag.has(want) and m.round_no == 2, "and that game is next")
+	m.crew_round = 3
+	m.enter("scores")
+	m.after_scores()
+	ok(m.stage == "card" and m.bag_name in ["snacks", "paint"] and m.crews == [0, 1, 1, 0] and m.twist == "", "the crew round puts first and fourth against second and third")
+	still()
+	var page: Dictionary = m.standing()
+	m.crews = []
+	m.carry_on(page.duplicate(true))
+	ok(m.crews == [0, 1, 1, 0] and m.extras == page.extras, "a friend who drops in gets the same crews and prizes")
+	still()
+	a = m.by_seat[0]
+	b = m.by_seat[1]
+	m.enter("play")
+	var d = m.by_seat[3]
+	for r in m.by_seat: r.fresh(Vector3(-6 + r.seat * 4, 0, 4))
+	a.fresh(Vector3(0, 0, 0))
+	d.fresh(Vector3(1.1, 0, 0))
+	a.face = PI / 2
+	a.want_shove = true
+	run_for(0.3)
+	ok(d.stun <= 0 and m.tally.bully[0] == 0, "you can't shove your own crew")
+	a.fresh(Vector3(0, 0, 0))
+	d.fresh(Vector3(0, 0, -4))
+	b.fresh(Vector3(1.1, 0, 0))
+	a.face = PI / 2
+	a.want_shove = true
+	run_for(0.3)
+	ok(b.stun > 0 and m.tally.bully[0] == 1 and m.tally.bag[1] == 1 and m.tally.paws[0] > 0, "but the others are fair game, and it's counted")
+	for r in m.by_seat: r.score = [8, 6, 5, 1][r.seat]
+	for r in m.by_seat: r.points = 0
+	m.award()
+	ok(m.by_seat.map(func(r): return int(r.points)) == [1, 3, 3, 1], "the crew with the most between them wins 3 each")
+	m.round_no = m.rounds
+	m.extras = ["bully", "pies"]
+	m.tally.bully = [4.0, 6.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	m.enter("scores")
+	m.after_scores()
+	ok(m.stage == "prizes" and m.prized.bully == [1, 2] and m.prized.pies == [] and int(b.points) == 6, "extra prizes go to whoever did it most, shared if level")
+	run_for(7)
+	ok(m.stage == "podium" and m.players[0].points == 6, "then the podium")
+	m.crews = []
+	m.humans = [0, 1, 10]
+	m.set_crowd(was)
+
 func party(n: int) -> void: # whole parties, all bots
 	var wins := {}
 	var times := {}
@@ -408,24 +502,25 @@ func party(n: int) -> void: # whole parties, all bots
 	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
-			if not x.begins_with("music") and x != "step": ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
+			if not x.begins_with("music") and not x in ["step", "step2", "land", "sad", "tap"]: ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x) # those five are only for people, never bots
 	print("TOP SCORES ", best)
 	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])
-func balance(n: int, games) -> void: # each game eight times over: long enough, and no seat always wins
+func balance(n: int, games) -> void: # each game many times over: long enough, and no seat always wins
+	var rounds := 20 if n == 2 else 8 # with two, eight in a row is only a coin landing the same way up
 	m.humans = []
 	m.lounge()
 	m.set_crowd(n)
 	for g in games:
 		var secs := 0.0
 		var wins := {}
-		for k in 8:
+		for k in rounds:
 			seed(n * 100 + k)
 			m.twisted("")
 			for r in m.by_seat: r.skill = randf_range(0.65, 1.0)
 			play(g)
 			while m.stage == "play": m.tick(1 / 60.0)
-			secs += m.game.t / 8
+			secs += m.game.t / rounds
 			for r in m.winners: wins[r.seat] = wins.get(r.seat, 0) + 1
 		ok(secs >= 9 and secs < 50 and (wins.size() > 1), "%s, %d raccoons: %.0f s, won by %d different seats" % [m.game.title(), n, secs, wins.size()])
 func finish() -> void:

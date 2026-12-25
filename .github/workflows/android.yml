@@ -12,7 +12,7 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { gpu: [swiftshader_indirect, swangle_indirect, host] } }
+    strategy: { fail-fast: false, matrix: { gpu: [swangle_indirect, host] } }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot

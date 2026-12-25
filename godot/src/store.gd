@@ -8,6 +8,11 @@ var said := 0.0
 func begin(m) -> void:
 	var args := OS.get_cmdline_user_args()
 	m.set_crowd(8)
+	if args.has("--looks"):
+		dir = args[args.find("--looks") + 1]
+		m.set_process(false)
+		looks(m)
+		return
 	if args.has("--store"):
 		dir = args[args.find("--store") + 1]
 		m.set_process(false)
@@ -54,4 +59,41 @@ func pictures(m, notch: bool) -> void:
 	go(m, 2.5)
 	await snap(m, "8_podium")
 	print("STORE DONE")
+	m.get_tree().quit()
+
+func looks(m) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await m.get_tree().process_frame
+	for thumbs in [false, true]:
+		var k := "phone" if thumbs else "computer"
+		seed(5)
+		m.humans = []
+		m.lounge()
+		m.set_crowd(8)
+		m.set_touchy(thumbs)
+		m.hud.edge = Vector3(100, 100, 34) if thumbs else Vector3.ZERO
+		go(m, 3)
+		await snap(m, k + "_1_lobby")
+		m.net.sock = WebSocketPeer.new()
+		m.net.me = 1
+		m.net.hosting = true
+		m.net.code = "BRTK"
+		go(m, 0.5)
+		await snap(m, k + "_2_friends")
+		m.net.hang_up()
+		m.join(m.TOUCH if thumbs else 0)
+		var n := 3
+		for g in ["rumble", "lights", "alarm"]:
+			m.round_no = 1
+			m.bag = [g]
+			m.rounds = 9
+			m.players = m.by_seat.duplicate()
+			m.next()
+			go(m, 1.2)
+			if g == "rumble": await snap(m, k + "_3_title")
+			while m.stage == "card": m.tick(1 / 60.0)
+			go(m, 4)
+			n += 1
+			await snap(m, "%s_%d_practice_%s" % [k, n, g])
+	print("LOOKS DONE")
 	m.get_tree().quit()

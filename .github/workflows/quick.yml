@@ -1,16 +1,17 @@
-name: Quick
-on: { push: { branches: [quick] } }
+name: Looks
+on: { push: { branches: [looks] } }
 env: { GV: "4.7.2" }
 jobs:
-  rules:
+  looks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    strategy: { fail-fast: false, matrix: { part: ["rules", "party 2", "party 8"] } }
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
       - run: |
-          set -o pipefail
-          timeout 300 godot --headless --path godot -- --qa ${{ matrix.part }} 2>&1 | tee qa.log
-          ! grep -E 'SCRIPT ERROR|SHADER ERROR' qa.log
-          grep -q 'QA ALL GOOD' qa.log
+          timeout 500 xvfb-run -a -s "-screen 0 1560x720x24" godot --path godot --rendering-driver opengl3 --audio-driver Dummy --resolution 1560x720 --fixed-fps 60 -- --looks "$PWD/out" 2>&1 | tee looks.log
+          grep -q "LOOKS DONE" looks.log; ! grep "SCRIPT ERROR" looks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: looks, path: out }

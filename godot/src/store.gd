@@ -33,6 +33,7 @@ func tick(m, dt: float) -> void:
 func go(m, secs: float) -> void:
 	for i in int(secs * 60): m.tick(1 / 60.0)
 func snap(m, name: String) -> void:
+	if DisplayServer.get_name() == "headless": return print("no window, so no picture of %s: %s %s" % [name, m.stage, m.bag_name])
 	for i in 3: await RenderingServer.frame_post_draw
 	m.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, name])
 	print("picture %s: %s %s" % [name, m.stage, m.bag_name])

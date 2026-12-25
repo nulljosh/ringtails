@@ -434,6 +434,12 @@ func evening() -> void: # the hallway, crews and extra prizes
 	m.carry_on(page.duplicate(true))
 	ok(m.crews == [0, 1, 1, 0] and m.extras == page.extras, "a friend who drops in gets the same crews and prizes")
 	still()
+	m.crowd = 5
+	m.carry_on(page.duplicate(true))
+	ok(m.crews == [] and m.by_seat.size() == 5, "unless they make it uneven")
+	m.crowd = 4
+	m.carry_on(page.duplicate(true))
+	still()
 	a = m.by_seat[0]
 	b = m.by_seat[1]
 	m.enter("play")

@@ -116,6 +116,7 @@ func play(take: int) -> void: # the same take number always goes the same way
 		r.device = 0 if r.seat == HOST else -1
 		r.clock = r.seat * 0.7
 		r.stride = 0
+		r.skill = 0.8 + r.seat * 0.02
 		r.walked = 0
 		r.foot = 1
 	m.players = m.by_seat.duplicate()
@@ -197,7 +198,7 @@ func cue() -> float: # when should it happen?
 	match name:
 		"cold": return at("completely") + 0.9
 		"middle": return at("fight by")
-		"pies": return at("Nobody")
+		"pies": return at("They give") + 0.2
 		"floor": return starts.pickles + 0.05
 		"lights": return at("You don't wave") - 0.6
 		"clock": return starts.boom
@@ -224,7 +225,7 @@ func watch() -> void: # did it happen, and is it still going to plan?
 			now = who(1).position.y < -0.4
 			spoilt = me.out or m.stage != "play" or (who(1).out and s < cue() - 0.5) or g.alive().size() < 3
 		"lights":
-			now = g.state == 2 and s > 3
+			now = g.state == 2 and s > cue() - 1.2 # not the look before
 			spoilt = m.stage != "play" or me.brain.has("home") or (me.stun > 0 and s < cue()) or (s > 0 and me.position.x < -8.4)
 		"clock":
 			now = who(2).out
@@ -276,7 +277,9 @@ func setup() -> void:
 			g.next_can = 99.0
 			g.soda(Vector3(0, 0, 0.6))
 			g.prize.position = Vector3(5, 6, -3)
-		"last": who(HOST).position = Vector3(0, 0, 2.4)
+		"last":
+			who(HOST).position = Vector3(0, 0, 2.4)
+			for r in m.by_seat: if r.seat != HOST: r.skill = 0.05 # hopeless, until it matters
 		"rug": g.left = cue() - 0.6 # one long look, on his line
 func act() -> void: # nudges from the director
 	var g = m.game
@@ -302,6 +305,9 @@ func act() -> void: # nudges from the director
 				g.prize.position = me.position + Vector3(0, 2.1, 0)
 				me.score = 0.0 if name == "last" else 10 - 1.4
 				me.safe = 1.0 if name == "win" else 0.0
+			if name == "last":
+				if s < 2: me.score = 0.0 # nine and a bit seconds, then
+				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
 		"rug":
 			if g.state == 2 and not mem.has("long"):
 				mem.long = true
@@ -335,7 +341,7 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 				if s > at("That's it") and s < at("My grandma") and r.grounded and int(s * 2) != int((s - DT) * 2): r.want_jump = 0.1
 			else:
 				r.move = Vector2.ZERO
-				if s > at("and then she") + 0.1 and not mem.has("grandma"):
+				if s > at("and then she") - 0.9 and not mem.has("grandma"):
 					g.go(r, me.position)
 					if r.position.distance_to(me.position) < 2.1:
 						mem.grandma = true
@@ -403,42 +409,34 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 
 # MARK: the camera
 func frame() -> void:
-	var me = who(HOST)
-	var seat: int = x.get("chase", -1)
-	var from := Vector3.ZERO
-	var to := Vector3.ZERO
-	var began := 0.0
-	for c in x.get("cams", []):
-		if s >= c[0]:
-			began = c[0]
-			from = c[1]
-			to = c[2]
-	var close := func(when: float, who_: int, a: Vector3, b: Vector3) -> void:
-		if s < when: return
-		seat = who_
-		began = when
-		from = a
-		to = b
+	var c := {seat = x.get("chase", -1), from = Vector3.ZERO, to = Vector3.ZERO, began = 0.0}
+	for y in x.get("cams", []): if s >= y[0]: closer(c, y[0], c.seat, y[1], y[2])
 	match name:
-		"floor": close.call(cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
-		"lights": close.call(at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
+		"floor": closer(c, cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
+		"lights": closer(c, at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
 		"clock":
-			close.call(at("hands you"), 0, Vector3(2.5, 5, 8), Vector3(1, 4.2, 7))
-			close.call(cue() - 1.0, 2, Vector3(-1, 4, 6.6), Vector3(0, 5, 8))
-		"snacks": close.call(at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
-		"rug": close.call(at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
-		"last": close.call(at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
-		"win": if m.stage == "play": close.call(0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
-	if from == Vector3.ZERO:
+			closer(c, at("hands you"), 0, Vector3(2.5, 5, 8), Vector3(1, 4.2, 7))
+			closer(c, cue() - 1.0, 2, Vector3(-1, 4, 6.6), Vector3(0, 5, 8))
+		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
+		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
+		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
+		"win": if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
+	if c.from == Vector3.ZERO: # the camera everybody plays with
 		m.shot = {}
 		return
-	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != from
-	if fresh: m.shot = {from = from, to = to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - began)}
+	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != c.from
+	if fresh: m.shot = {from = c.from, to = c.to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - c.began)}
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
-	if seat >= 0:
-		var p: Vector3 = who(seat).position
+	if c.seat >= 0:
+		var p: Vector3 = who(c.seat).position
 		var on := Vector3(clampf(p.x, -7, 7), clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
+func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
+	if s < when: return
+	c.seat = seat
+	c.began = when
+	c.from = from
+	c.to = to
 
 # MARK: words on top
 class Over extends Control:

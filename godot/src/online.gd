@@ -191,7 +191,7 @@ func _process(dt: float) -> void:
 		var why := sock.get_close_reason()
 		if sock.get_close_code() == 4009: why = "One of you has an older version. Update, then try again"
 		lost(why if why else "Lost the connection" if me else "Couldn't get online")
-	elif sock and on and not hosting: # the host's phone is in a pocket, or their line is down
+	elif sock and me > 0 and not hosting: # the host's phone is in a pocket, or their line is down
 		if quiet > SILENT: lost("The host has gone quiet")
 		elif quiet > 2 and quiet - minf(dt, 0.1) <= 2: main.hud.say("Waiting for the host", Hud.GOLD)
 func news(x) -> void: # from the relay

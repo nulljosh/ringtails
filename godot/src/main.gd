@@ -4,6 +4,10 @@ const GAMES := ["rumble", "crumble", "snacks", "lights", "alarm", "spin", "paint
 const TUNES := {rumble = "music_brawl", alarm = "music_brawl", doughnut = "music_brawl", crumble = "music_bounce", spin = "music_bounce", snacks = "music_romp", paint = "music_romp", lights = "music_sneak", hide = "music_sneak"}
 const LEARN := 20.0 # the longest a practice lasts
 const PRIZES := [5, 3, 2, 1, 1, 0, 0, 0]
+const CREWS := [["Red crew", Color("ff5a4d")], ["Blue crew", Color("3d9bff")]]
+const EXTRAS := { # little prizes at the very end, for things nobody was keeping score of
+	bully = ["Biggest Bully", "landed %d shoves"], paws = ["Busiest Paws", "ran %d metres"],
+	bag = ["Punching Bag", "got shoved %d times"], pies = ["Best Shot", "hit somebody with %d pies"]}
 const TOUCH := 3 # one player on a phone's screen
 const NOBODY := 1 << 40 # no finger. Not -1: iPhones number fingers how they like, below zero too
 const PADS := 10 # device numbers from here up are gamepads
@@ -33,6 +37,11 @@ var gains := {}
 var before := {} # rank before the last game
 var bag: Array = []
 var bag_name := ""
+var crews: Array = [] # in a crew round, which crew each seat is in. Empty the rest of the time
+var crew_round := 0 # which game of the party that is
+var extras: Array = [] # tonight's two
+var tally := {} # what each seat has done so far
+var prized := {} # extra prize to the seats that won it
 var rounds := 5
 var round_no := 0
 var paused := false
@@ -126,6 +135,7 @@ func _process(dt: float) -> void:
 		get_tree().quit(1)
 		return
 	dt = minf(dt, 0.05)
+	if film and "beat" in film: dt = film.beat # to the last decimal, or a crowd goes another way than it did in rehearsal
 	if film: film.tick(self, dt)
 	if net.on: net.run(dt)
 	else: tick(dt)
@@ -291,7 +301,7 @@ func _input(e: InputEvent) -> void:
 		if touchy: set_touchy(false)
 		if e.button_index == JOY_BUTTON_START:
 			if stage == "lounge" and not net.on: join(PADS + e.device) # or START alone would seat you at the keyboard
-			if stage in ["count", "play", "end"] or (stage == "learn" and paused): paused = not paused
+			if stage in ["count", "play", "end", "hall"] or (stage == "learn" and paused): paused = not paused
 			else: onward()
 		elif e.button_index == JOY_BUTTON_BACK:
 			if paused: quit()
@@ -368,6 +378,7 @@ func twisted(x: String) -> void:
 	noggin = 1.75 if x == "Big Heads" else 1.0
 func lounge() -> void:
 	paused = false
+	crews = []
 	twisted("")
 	open("lounge")
 	var pads := Input.get_connected_joypads() # one that never came back doesn't keep its seat
@@ -376,26 +387,51 @@ func lounge() -> void:
 	fade = 0
 	sound.tune("music_lounge")
 	enter("lounge")
+func mates(a, b) -> bool: return a.seat != b.seat and same_side(a.seat, b.seat)
+func same_side(a: int, b: int) -> bool: return a == b or (maxi(a, b) < crews.size() and mini(a, b) >= 0 and crews[a] == crews[b])
+func colour(r) -> Color: return CREWS[crews[r.seat]][1] if r.seat < crews.size() else r.tint
+func together(r) -> float: # the crew's score, or just theirs
+	var sum := 0.0
+	for o in by_seat: if same_side(o.seat, r.seat): sum += o.score
+	return sum
+func count(what: String, seat: int, by := 1.0) -> void:
+	if stage == "play" and tally.has(what): tally[what][seat] += by
+func fresh_party() -> void:
+	crews = []
+	prized = {}
+	tally = {}
+	for k in EXTRAS: tally[k] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	extras = [["bully", "paws"].pick_random(), ["bag", "pies"].pick_random()]
+	crew_round = randi_range(2, rounds - 1) if rounds > 2 else 0
 func party() -> void:
 	players = by_seat.duplicate()
 	for r in players: r.points = 0
 	round_no = 0
+	fresh_party()
 	bag = GAMES.duplicate()
 	bag.shuffle()
 	sound.play("go")
 	next()
-func next() -> void:
+func next(chosen := "") -> void:
 	round_no += 1
 	if bag.is_empty():
 		bag = GAMES.duplicate()
 		bag.shuffle()
 	players = by_seat.duplicate()
-	bag_name = bag.pop_back()
+	crews = []
+	if round_no == crew_round and by_seat.size() >= 4 and by_seat.size() % 2 == 0:
+		var fit := ["snacks", "paint"].filter(func(x): return bag.has(x)) # these two keep a running score and knock nobody out
+		bag_name = (fit if fit.size() else ["snacks", "paint"]).pick_random()
+		crews.resize(by_seat.size())
+		for r in by_seat: crews[r.seat] = 0 if rank(r, false) % 4 in [0, 3] else 1 # first and fourth against second and third, so it's even
+	else: bag_name = chosen if chosen else bag.back()
+	bag.erase(bag_name)
 	var odd: Array = TWISTS.keys().filter(func(x): return not TWISTS[x].has(bag_name) and x != twist)
-	twisted(odd.pick_random() if round_no > 1 and randf() < 0.5 else "")
+	twisted(odd.pick_random() if round_no > 1 and randf() < 0.5 and crews.is_empty() else "")
 	show_game()
 func standing() -> Dictionary: # everything another device needs to be exactly here
-	return {no = round_no, rounds = rounds, bag = bag, game = bag_name, twist = twist, points = by_seat.map(func(r): return r.points)}
+	return {no = round_no, rounds = rounds, bag = bag, game = bag_name, twist = twist, points = by_seat.map(func(r): return r.points),
+		crews = crews, crew_round = crew_round, extras = extras, tally = tally}
 func carry_on(p: Dictionary) -> void:
 	crew(crowd)
 	var pts: Array = p.points
@@ -404,6 +440,12 @@ func carry_on(p: Dictionary) -> void:
 		if i < net.order.size() and net.order[i] == 0:
 			by_seat[i].bot = true
 			by_seat[i].device = -1
+	fresh_party()
+	crews = p.get("crews", []).duplicate()
+	crew_round = p.get("crew_round", 0)
+	extras = p.get("extras", extras).duplicate()
+	tally = p.get("tally", tally).duplicate(true)
+	if crews.size() != by_seat.size(): crews = [] # somebody new made it uneven, so everyone for themselves
 	round_no = p.no
 	rounds = p.rounds
 	bag = p.bag.duplicate()
@@ -426,6 +468,15 @@ func placed() -> Array:
 	return p
 func award() -> void:
 	for r in by_seat: before[r.seat] = rank(r, false)
+	if crews.size():
+		var sums := [0.0, 0.0]
+		for r in by_seat: sums[crews[r.seat]] += r.score
+		var level := is_equal_approx(sums[0], sums[1])
+		winners = by_seat.filter(func(r): return level or sums[crews[r.seat]] > sums[1 - crews[r.seat]])
+		for r in by_seat:
+			gains[r.seat] = 2 if level else 3 if winners.has(r) else 1
+			r.points += gains[r.seat]
+		return
 	var p := placed()
 	winners = p.filter(func(r): return is_equal_approx(r.score, p[0].score))
 	for r in p:
@@ -454,7 +505,11 @@ func leader(): # only when somebody is clearly ahead
 	return null if tie else best
 func after_scores() -> void:
 	if round_no < rounds:
-		next()
+		if round_no + 1 != crew_round and bag.size() > 1: hall()
+		else: next()
+		return
+	if stage == "scores" and extras.size():
+		prizes()
 		return
 	players = by_seat.duplicate()
 	players.sort_custom(func(a, b): return rank(a, false) < rank(b, false))
@@ -464,6 +519,19 @@ func after_scores() -> void:
 	sound.play("cheer")
 	sound.tune("music_win")
 	enter("podium")
+func hall() -> void: # everybody runs to a door to pick the next game
+	players = by_seat.duplicate()
+	crews = []
+	twisted("")
+	open("hall")
+	sound.tune("music_lounge")
+	enter("hall")
+func prizes() -> void:
+	for k in extras:
+		var most: float = floorf(tally[k].max())
+		prized[k] = by_seat.filter(func(r): return most > 0 and floorf(tally[k][r.seat]) == most).map(func(r): return r.seat)
+		for seat in prized[k]: by_seat[seat].points += 3
+	enter("prizes")
 func freeze(secs: float) -> void: held = maxf(held, secs)
 func slowly(secs: float) -> void:
 	if rested > 3:
@@ -488,7 +556,7 @@ func tick(dt: float) -> void:
 		dreamy -= dt
 		d *= 0.3
 	match stage:
-		"lounge", "learn", "play", "podium":
+		"lounge", "learn", "play", "podium", "hall":
 			if stage != "podium":
 				for r in players:
 					if r.out: continue
@@ -528,6 +596,12 @@ func tick(dt: float) -> void:
 			if winners.size() and randf() < dt * 5: fx.burst(winners[0].position + Vector3(randf_range(-2, 2), 3, 0), winners[0].tint, 20)
 			if s > 2.6: enter("scores")
 		"scores": if s > 5 and not film: after_scores()
+		"prizes":
+			for i in extras.size():
+				if s >= 0.5 + i * 2.8 and s - dt < 0.5 + i * 2.8: sound.play("card")
+				if s >= 1.3 + i * 2.8 and s - dt < 1.3 + i * 2.8: sound.play("win" if prized[extras[i]].size() else "sad")
+			if s > 0.7 + extras.size() * 2.8: after_scores()
+	if stage == "hall" and game.shut > 1.3: next(game.pick)
 	if stage == "learn" and (s > LEARN or by_seat.all(func(r): return r.bot or ready_.has(r.seat)) and s > (0.6 if by_seat.any(func(r): return not r.bot) else 5.0)):
 		open(bag_name) # everybody back to their places, and this one counts
 		enter("count")

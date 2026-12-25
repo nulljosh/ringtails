@@ -95,13 +95,13 @@ func empty(r):
 func on_hit(_by, to):
 	for k in carried(to): drop(to.position + Vector3(0, 1.6 + k * 0.2, 0))
 	empty(to)
-func label(r): return str(int(r.score))
+func label(r): return str(int(main.together(r)))
 func think(r, dt):
 	var b: Dictionary = r.brain
 	if not b.has("greed"): b.greed = randi_range(2, 5)
 	var rich = null
 	for o in players:
-		if o != r and carried(o) >= 2 and Same.dist(o.position, r.position) < 2.6: rich = o
+		if o != r and not main.mates(o, r) and carried(o) >= 2 and Same.dist(o.position, r.position) < 2.6: rich = o
 	if carried(r) >= b.greed or (carried(r) > 0 and limit - t < 4): go(r, exit.position)
 	elif rich and carried(r) < 2:
 		go(r, rich.position)

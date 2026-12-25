@@ -56,15 +56,21 @@ func place() -> void: # who shows where, and has anything changed?
 	var cw := wide(n)
 	for i in 8:
 		var p: Piece = cards[i]
-		p.visible = lobby or (i < n and main.stage in ["learn", "play", "end", "count", "podium"])
+		p.visible = lobby or (i < n and main.stage in ["learn", "play", "end", "count", "podium", "hall"])
 		if not p.visible: continue
-		p.position = Vector2(size.x / 2 + (i - (n - 1) / 2.0) * (cw + 8) - cw / 2, size.y - (84 if lobby else 72) - edge.z)
+		var spot := i
+		var gap := 0.0
+		if main.crews.size() == n and not lobby: # crews sit together
+			spot = 0
+			gap = -5.0 if main.crews[i] == 0 else 5.0
+			for j in n: if main.crews[j] < main.crews[i] or (main.crews[j] == main.crews[i] and j < i): spot += 1
+		p.position = Vector2(size.x / 2 + (spot - (n - 1) / 2.0) * (cw + 8) - cw / 2 + gap, size.y - (84 if lobby else 72) - edge.z)
 		var r = main.by_seat[i] if i < main.by_seat.size() else null
-		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, seat_note(r)] if r else [lobby, cw])
+		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, seat_note(r), main.crews] if r else [lobby, cw])
 	cards[8].visible = lobby
 	cards[8].says([size, main.touchy, edge])
 	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
-	cards[10].visible = main.touchy and main.stage in ["lounge", "learn", "count", "play", "end"]
+	cards[10].visible = main.touchy and main.stage in ["lounge", "learn", "count", "play", "end", "hall"]
 	cards[10].says([size, edge, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
 func pills() -> Array: # the buttons in the lobby: where, what they say, what they do, and is it a big one?
 	var net: Online = main.net
@@ -225,8 +231,18 @@ func _draw() -> void:
 				var k := pop(s - 0.7)
 				panel(Rect2(w / 2 - 250 * k, h * 0.7, 500 * k, 66 * k), GOLD, 33, 4)
 				words("Twist: %s!" % main.twist, w / 2, h * 0.7 + 33 * k, 36 * k, INK, 0.5, 0)
+			elif main.crews.size() and s > 0.7:
+				var k := pop(s - 0.7)
+				for i in 2:
+					panel(Rect2(w / 2 + (-330 if i == 0 else 40) * k, h * 0.7, 290 * k, 66 * k), main.CREWS[i][1], 33, 4)
+					words(main.CREWS[i][0], w / 2 + (-185 if i == 0 else 185) * k, h * 0.7 + 33 * k, 34 * k, INK, 0.5, 0)
+				words("v", w / 2, h * 0.7 + 33 * k, 34 * k, CREAM)
 			elif s > 0.5: words("Get ready", w / 2, h * 0.78, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 6)))
 		"learn": lesson(w)
+		"hall":
+			panel(Rect2(w / 2 - 330, 18, 660, 62), Color(INK, 0.85), 31)
+			words("Next up: %s" % main.game.doors.filter(func(d): return d.game == main.game.pick)[0].name if main.game.pick else "Stand on a mat to pick the next game", w / 2, 49, 30, GOLD if main.game.pick else CREAM, 0.5, 0)
+			if not main.game.pick: words(str(ceili(maxf(0, main.game.LONG - main.game.t))), w / 2 + 390, 49, 50, CREAM)
 		"play", "end":
 			var left: float = main.game.limit - main.game.t
 			if main.stage == "play" and left < 100: words(str(ceili(maxf(0, left))), w / 2, 44, 58 if left > 5 else 58 + 22 * fmod(left, 1), CREAM if left > 5 else Color("ff5a4d"))
@@ -235,12 +251,15 @@ func _draw() -> void:
 				var win: Array = main.winners
 				var c: Color = win[0].tint if win.size() == 1 else CREAM
 				var k := pop(main.real)
-				words(("%s wins!" % win[0].title) if win.size() == 1 else "It's a tie!", w / 2, h * 0.15, 108 * k, c.lightened(0.15))
+				var crew: bool = main.crews.size() and win.size() < main.by_seat.size()
+				if crew: c = main.colour(win[0])
+				words(("%s wins!" % (main.CREWS[main.crews[win[0].seat]][0] if crew else win[0].title)) if win.size() == 1 or crew else "It's a tie!", w / 2, h * 0.15, 108 * k, c.lightened(0.15))
 		"count":
 			var n := 3 - int(s / 0.7)
 			var u := fmod(s, 0.7) / 0.7
 			words(str(maxi(1, n)), w / 2, h * 0.4, 210 * (1.35 - 0.35 * minf(1, u * 4)), Color(GOLD, 1 - maxf(0, u - 0.7) * 3))
 		"scores": scores(w, h, s)
+		"prizes": extras(w, h, s)
 		"podium":
 			words("%s wins the party!" % main.players[0].title, w / 2, 76, 78 * pop(s), main.players[0].tint.lightened(0.2))
 			if s > 3: words("Tap for another party" if main.touchy else "ENTER for another party" if Input.get_connected_joypads().is_empty() else "ENTER or START for another party", w / 2, 140, 28, Color(CREAM, 0.6 + 0.4 * sin(clock * 5)))
@@ -284,11 +303,12 @@ func card(i: int) -> void: # along the bottom: a seat in the lobby, a score in a
 	if r == null: return
 	var gone: bool = r.out
 	var note: String = seat_note(r)
-	panel(Rect2(0, 0, cw, 60), Color(r.tint.darkened(0.6), 0.92) if not gone else Color(INK, 0.7), 14, 0)
-	panel(Rect2(0, 0, cw, 7), r.tint if not gone else r.tint.darkened(0.6), 4)
+	var c: Color = main.colour(r)
+	panel(Rect2(0, 0, cw, 60), Color(c.darkened(0.6), 0.92) if not gone else Color(INK, 0.7), 14, 0)
+	panel(Rect2(0, 0, cw, 7), c if not gone else c.darkened(0.6), 4)
 	face(30, 35, 0.95, r, gone)
 	words(r.title + ("" if r.bot else "*"), 58, 23, 19, Color(CREAM, 0.5 if gone else 1.0), 0, 0)
-	words(note if note else "%d pts" % r.points, 58, 46, 21, Color("ff8a7a") if gone or note == "CLOCK!" else GOLD, 0, 0)
+	words(note if note else "%d pts" % r.points, 58, 46, 21 if note.length() < 11 else 16, Color("ff8a7a") if gone or note == "CLOCK!" else GOLD, 0, 0)
 func seat_note(r) -> String:
 	if main.stage != "learn": return main.game.label(r)
 	return "Bot" if r.bot else "Ready!" if main.ready_.has(r.seat) else "Trying it"
@@ -330,6 +350,26 @@ func help() -> void:
 	panel(Rect2(w / 2 - 590, h - 158, 1180, 68), Color(INK, 0.72), 18)
 	words("Join:  WASD, jump SPACE, shove F      Arrows, jump PERIOD, shove SLASH      IJKL, jump U, shove O      Gamepad: A jump, X shove", w / 2, h - 134, 19, CREAM)
 	words("- and +, or LB and RB, change the number of bots     F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
+func extras(w: float, h: float, s: float) -> void: # one at a time, then who won it
+	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.72))
+	words("Extra prizes", w / 2, 84, 80, GOLD)
+	for i in main.extras.size():
+		var t: float = s - 0.5 - i * 2.8
+		if t < 0: continue
+		var k := pop(t)
+		var key: String = main.extras[i]
+		var got: Array = main.prized.get(key, [])
+		var y := h * (0.38 if i == 0 else 0.68)
+		panel(Rect2(w / 2 - 430 * k, y - 82 * k, 860 * k, 164 * k), Color(main.by_seat[got[0]].tint.darkened(0.6), 0.95) if got.size() and t > 0.8 else Color(INK, 0.9), 28, 0)
+		words(main.EXTRAS[key][0], w / 2 - 395, y - 34, 46 * k, GOLD, 0)
+		if t < 0.8: continue
+		var p := pop(t - 0.8)
+		if got.is_empty():
+			words("Nobody, this time", w / 2 - 395, y + 34, 32 * p, CREAM, 0)
+			continue
+		for j in mini(3, got.size()): face(w / 2 + 270 - j * 66, y - 34, 1.2 * p, main.by_seat[got[j]])
+		words(" and ".join(got.slice(0, 2).map(func(q): return main.by_seat[q].title)) + (" and more" if got.size() > 2 else "") + " " + main.EXTRAS[key][1] % int(main.tally[key][got[0]]), w / 2 - 395, y + 34, 29 * p, CREAM, 0)
+		words("+3", w / 2 + 398, y - 34, 44 * p, GOLD, 1)
 func scores(w: float, h: float, s: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.62 * minf(1, s * 4)))
 	words("Scores" if main.round_no < main.rounds else "Final scores", w / 2, 66, 76 * pop(s), GOLD)

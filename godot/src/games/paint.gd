@@ -43,12 +43,12 @@ func spawn(i, n):
 	return Vector3(Same.cosine(a) * 6.5, 0, Same.sine(a) * 4)
 func keep_in(p, _r): return Vector3(clampf(p.x, -8.1, 8.1), p.y, clampf(p.z, -5.1, 5.1))
 func daub(i: int, r):
-	if owner_of[i] == r.seat: return
+	if owner_of[i] >= 0 and main.same_side(owner_of[i], r.seat): return
 	for o in players:
 		if o.seat == owner_of[i]: o.score -= 1
 	owner_of[i] = r.seat
 	r.score += 1
-	cells.set_instance_color(i, r.tint)
+	cells.set_instance_color(i, main.colour(r))
 func splat(r, at: Vector3, wide: float):
 	for i in owner_of.size():
 		if Same.dist(centre(i), Vector3(at.x, 0, at.z)) < wide: daub(i, r)
@@ -75,7 +75,7 @@ func tick(dt):
 				main.hud.say("%s: SPLAT!" % r.title, r.tint)
 				break
 func on_hit(by, to): splat(by, to.position, 1.5)
-func label(r): return "%d%%" % roundi(r.score * 100.0 / owner_of.size())
+func label(r): return "%d%%" % roundi(main.together(r) * 100.0 / owner_of.size())
 func think(r, dt):
 	var b: Dictionary = r.brain
 	b.wait = b.get("wait", 0.0) - dt
@@ -86,7 +86,7 @@ func think(r, dt):
 		b.wait = 1.2
 		var best := INF
 		for i in owner_of.size():
-			if owner_of[i] == r.seat: continue
+			if owner_of[i] >= 0 and main.same_side(owner_of[i], r.seat): continue
 			var d: float = Same.dist(centre(i), r.position) + randf() * 2.5 - (0.8 if owner_of[i] >= 0 else 0.0)
 			if d > 1 and d < best:
 				best = d

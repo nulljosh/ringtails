@@ -1,0 +1,62 @@
+name: Android
+# Builds the Android app, signed when the key is there, and plays it on an emulated phone first.
+on:
+  push:
+    branches: [droid]
+    tags: ['v*']
+  workflow_dispatch:
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env: { GV: "4.7.2", ID: com.jaybulb.ringtails }
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/godot
+      - name: Get what Godot needs to build for Android
+        run: |
+          T=~/.local/share/godot/export_templates/$GV.stable; mkdir -p $T ~/.config/godot godot/export/android
+          curl -sSfL --retry 3 -o /tmp/t.zip https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_export_templates.tpz
+          unzip -q -j /tmp/t.zip templates/android_debug.apk templates/android_release.apk templates/version.txt -d $T; rm /tmp/t.zip
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME_17_X64" "$ANDROID_HOME" > ~/.config/godot/editor_settings-${GV%.*}.tres
+          "$JAVA_HOME_17_X64/bin/keytool" -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname CN=Debug
+      - name: Build
+        env:
+          KEY: ${{ secrets.ANDROID_KEY }}
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/tmp/debug.keystore GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+            GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/key.p12" GODOT_ANDROID_KEYSTORE_RELEASE_USER=ringtails GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASS" \
+              godot --headless --path godot --export-release Android export/android/Ringtails.apk 2>&1 | grep -vE "^$|leaked" | tail -25
+            test -s godot/export/android/Ringtails.apk; rm "$RUNNER_TEMP/key.p12"
+            "$TOOLS/apksigner" verify --print-certs godot/export/android/Ringtails.apk | grep -E "SHA-256 digest|DN"
+            "$TOOLS/aapt2" dump badging godot/export/android/Ringtails.apk | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission"
+          else echo "No signing key here, so no release build"; fi
+          # the same game, but it plays by itself and says how it's going
+          sed -i 's/^command_line\/extra_args=""/command_line\/extra_args="-- --demo"/' godot/export_presets.cfg
+          godot --headless --path godot --export-debug Android export/android/demo.apk 2>&1 | grep -vE "^$|leaked" | tail -15
+          test -s godot/export/android/demo.apk; ls -l godot/export/android
+      - name: Let the emulator use the machine's own processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Play it on a phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: sh tools/android.sh
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: android-look, path: look }
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: android, path: godot/export/android/Ringtails.apk, if-no-files-found: ignore }

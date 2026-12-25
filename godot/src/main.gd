@@ -105,6 +105,9 @@ func _ready() -> void:
 	elif args.has("--trailer"):
 		film = load("res://src/trailer.gd").new()
 		film.begin(self)
+	elif args.has("--demo") or args.has("--store"):
+		film = load("res://src/store.gd").new()
+		film.begin(self)
 	elif args.has("--film"):
 		film = load("res://src/film.gd").new()
 		film.begin(self)
@@ -211,7 +214,7 @@ func finger(i: int, at: Vector2) -> void:
 				if net.on or humans.has(TOUCH): resize(seat + 1)
 				else: join(TOUCH)
 				return
-	if stage != "lounge" and at.x < 120 and at.y < 120:
+	if stage != "lounge" and at.x < 120 + hud.edge.x and at.y < 120:
 		paused = true
 		let_go()
 		return
@@ -229,6 +232,7 @@ func quit() -> void:
 	else: lounge()
 func _input(e: InputEvent) -> void:
 	if net.box.visible: # typing an address
+		if e is InputEventScreenTouch and e.pressed and not net.box.get_rect().grow(20).has_point(e.position): net.never_mind()
 		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE: net.box.visible = false
 		return
 	if e is InputEventKey:

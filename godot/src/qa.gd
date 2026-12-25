@@ -79,6 +79,11 @@ func thumbs() -> void: # a phone, held sideways, then upright
 	ok(m.paused, "the corner pauses")
 	poke(6, m.hud.size / 2 + m.hud.CARRY_ON.get_center())
 	ok(not m.paused, "and carries on")
+	m.hud.edge = Vector3(100, 100, 34) # an iPhone's notch
+	poke(7, Vector2(175, 50))
+	ok(m.paused, "the corner pauses beside a notch too")
+	m.paused = false
+	m.hud.edge = Vector3.ZERO
 	m.hud.size = Vector2(1280, 2770)
 	var t: float = m.s
 	run_for(0.5)

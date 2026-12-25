@@ -20,7 +20,10 @@ jobs:
       - uses: ./.github/godot
       - name: Tools, tried again if the mirror hangs
         run: |
-          for try in 1 2 3; do sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null" && exit 0; done; exit 1
+          for try in 1 2 3 4 5; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 ffmpeg > /dev/null" && exit 0
+            sudo sed -i 's|http://azure.archive.ubuntu.com|http://archive.ubuntu.com|g' /etc/apt/sources.list /etc/apt/sources.list.d/* /etc/apt/apt-mirrors.txt 2>/dev/null || true # ask Ubuntu itself instead
+          done; exit 1
       - name: Film
         run: |
           P=${{ matrix.part }}

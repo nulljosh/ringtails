@@ -10,8 +10,8 @@ var scenes := {
 	cold = {game = "rumble", lines = ["cold"], skip = 5.0, tune = "music_brawl", chase = 0, cams = [[0, Vector3(1, 6.4, 8.6), Vector3(-1, 4.6, 6.4)]]},
 	hello = {game = "lounge", lines = ["hello"], skip = 1.0, tune = "music_lounge", bare = true},
 	buttons = {game = "lounge", lines = ["buttons"], skip = 0.0, tune = "music_lounge", bare = true, chase = 0, cams = [[0, Vector3(1.5, 4.2, 8.4), Vector3(0.5, 3.6, 7.6)]]},
-	middle = {game = "rumble", lines = ["middle"], skip = 5.0, tune = "music_brawl", cams = [[0, Vector3(-3, 9.5, 11), Vector3(2, 8.5, 10)]]},
-	pies = {game = "rumble", lines = ["pies"], skip = 7.0, tune = "music_brawl", cams = [[0, Vector3(3, 9, 11.5), Vector3(0, 7.6, 10)]]},
+	middle = {game = "rumble", lines = ["middle"], skip = 3.0, tune = "music_brawl", cams = [[0, Vector3(-3, 9.5, 11), Vector3(2, 8.5, 10)]]},
+	pies = {game = "rumble", lines = ["pies"], skip = 7.0, tune = "music_brawl", cams = [[0, Vector3(2.5, 6.8, 9.8), Vector3(0, 5.6, 8.4)]]},
 	floor = {game = "crumble", lines = ["floor", "pickles"], skip = 1.4, tune = "music_bounce"},
 	lights = {game = "lights", lines = ["lights"], skip = 1.0, tune = "music_sneak"},
 	clock = {game = "alarm", lines = ["clock", "boom"], skip = 1.5, tune = "music_brawl"},
@@ -282,6 +282,7 @@ func setup() -> void:
 			c.fuse = c.full
 			for i in [2, 4]: who(i).bot = false
 		"floor": who(1).bot = false
+		"middle": for r in m.by_seat: r.bot = false
 		"soda":
 			g.next_can = 99.0
 			mem.can = g.soda(Vector3(0, 0, 0.6))
@@ -322,7 +323,6 @@ func act() -> void: # nudges from the director
 				if s < 2: me.score = 0.0 # nine and a bit seconds, then
 				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
 				if s < cue() - 0.4: for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 3: r.cool = maxf(r.cool, 0.15) # paws off, until the line
-		"middle": for r in m.by_seat: if r != me and r.position.distance_to(me.position) < 2.4: r.cool = maxf(r.cool, 0.15) # let him look busy
 		"lights": # one look, on his line, and a long one
 			if g.state == 0 and s < cue(): g.left = maxf(0, cue() - s - 0.6)
 			elif g.state == 1 and s < cue(): g.left = cue() - s
@@ -380,7 +380,16 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 					if r.position.distance_to(me.position) < 2.1:
 						mem.grandma = true
 						r.want_shove = true
-		"middle": g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
+		"middle":
+			if r == me: g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
+			else: # out by the edge, with each other
+				var foe = null
+				for o in g.alive(): if o != r and o != me and (foe == null or o.position.distance_to(r.position) < foe.position.distance_to(r.position)): foe = o
+				var out_ := Vector3(r.position.x, 0, r.position.z)
+				if out_.length() < 0.5: out_ = Vector3(1, 0, 0.2 * r.seat)
+				if out_.length() < g.r0 - 2.6: g.go(r, out_.normalized().rotated(Vector3.UP, 0.25) * (g.r0 - 1.5))
+				elif foe: g.go(r, foe.position.normalized() * (g.r0 - 1.5) if foe.position.distance_to(r.position) > 1.4 else foe.position)
+				if foe and s > cue() - 2.2: g.swing(r, foe, DT, 3)
 		"floor":
 			if r.seat == 1 and s > cue() - 1.9:
 				r.move = Vector2.ZERO
@@ -446,6 +455,11 @@ func frame() -> void:
 	var c := {seat = x.get("chase", -1), from = Vector3.ZERO, to = Vector3.ZERO, began = 0.0}
 	for y in x.get("cams", []): if s >= y[0]: closer(c, y[0], c.seat, y[1], y[2])
 	match name:
+		"cold": # he's gone, so watch whoever is left
+			if who(HOST).out and s > cue() + 0.8:
+				if not mem.has("star") or who(mem.star).out:
+					for o in m.by_seat: if not o.out: mem.star = o.seat
+				if mem.has("star"): closer(c, cue() + 0.8, mem.star, Vector3(1, 5.4, 8), Vector3(0, 3.8, 6))
 		"floor": closer(c, cue() - 1.5, 1, Vector3(1.5, 4.6, 6.2), Vector3(0.5, 3.8, 5.2))
 		"lights": closer(c, at("You don't breathe"), 0, Vector3(-1.5, 3.4, 6.2), Vector3(-0.5, 3, 5.4))
 		"clock":
@@ -460,7 +474,7 @@ func frame() -> void:
 		"win":
 			if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
 			else: closer(c, cue(), 0, Vector3(3, 4.4, 8), Vector3(-1.6, 2.6, 5.4))
-	for r in m.by_seat: r.you.scale = Vector3.ONE * (1.0 if c.from == Vector3.ZERO else 0.55)
+	for r in m.by_seat: r.you.scale = Vector3.ONE * (0.001 if name == "middle" and r.seat != HOST else 1.0 if c.from == Vector3.ZERO else 0.8 if name == "middle" else 0.55)
 	if c.from == Vector3.ZERO: # the camera everybody plays with
 		m.shot = {}
 		return

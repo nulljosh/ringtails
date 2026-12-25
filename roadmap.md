@@ -24,3 +24,6 @@ The 2D version is a poor party game next to the two that inspired it. Those are 
 6. Most Steam players are on Windows. The Godot version builds for Windows, Mac and Linux already.
 
 Docs: https://partner.steamgames.com/steamdirect and https://partner.steamgames.com/doc/store/application/platforms
+
+## Ingested 2026-12-25
+- [ ] (Note "Ringtails") Add multiplayer. Goes with the 0.3 online rebuild.

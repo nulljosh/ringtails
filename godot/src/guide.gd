@@ -186,7 +186,7 @@ func speak() -> void:
 	level = loud[i] if i >= 0 and i < loud.size() else 0.0
 	var talking: bool = words[l].says.any(func(w): return u > w[0] - 0.15 and u < w[1] + 0.1)
 	duck = move_toward(duck, 1.0 if talking else 0.0, DT * 5)
-	AudioServer.set_bus_volume_db(bus, lerpf(-3, -15, duck))
+	AudioServer.set_bus_volume_db(bus, lerpf(1, -12, duck))
 func mood() -> String:
 	var l := line()
 	var far: float = (s - starts[l]) / words[l].secs
@@ -464,6 +464,9 @@ func frame() -> void:
 	var fresh: bool = m.shot.is_empty() or m.shot.get("from") != c.from
 	if fresh: m.shot = {from = c.from, to = c.to, look = Vector3(0, 0.6, 0), secs = maxf(0.1, secs - c.began)}
 	if name == "bye": m.shot.look = Vector3(0, 2.4, -0.6)
+	if name == "soda": # keep an eye on that can, and on wherever it went off
+		if not mem.has("back") or not m.game.cans.is_empty(): mem.eye = mem.can.node.position
+		m.shot.look = m.shot.look.lerp(Vector3(mem.eye.x - 0.8, 0.8, mem.eye.z), 0.3)
 	if c.seat >= 0:
 		var p: Vector3 = who(c.seat).position
 		# a bit to the right, clear of his face in the corner

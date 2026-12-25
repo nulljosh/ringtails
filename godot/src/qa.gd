@@ -120,6 +120,7 @@ func run(main, args) -> void:
 	else:
 		rules()
 		thumbs()
+		ok(m.sound.log.has("land") and (m.sound.log.has("step") or m.sound.log.has("step2")), "people hear their own feet")
 		online()
 	finish()
 func online() -> void: # two computers given the same presses must play the same party
@@ -428,24 +429,25 @@ func party(n: int) -> void: # whole parties, all bots
 	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
-			if not x.begins_with("music") and x != "step": ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x)
+			if not x.begins_with("music") and not x in ["step", "step2", "land", "sad", "tap"]: ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x) # those five are only for people, never bots
 	print("TOP SCORES ", best)
 	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])
-func balance(n: int, games) -> void: # each game eight times over: long enough, and no seat always wins
+func balance(n: int, games) -> void: # each game many times over: long enough, and no seat always wins
+	var rounds := 20 if n == 2 else 8 # with two, eight in a row is only a coin landing the same way up
 	m.humans = []
 	m.lounge()
 	m.set_crowd(n)
 	for g in games:
 		var secs := 0.0
 		var wins := {}
-		for k in 8:
+		for k in rounds:
 			seed(n * 100 + k)
 			m.twisted("")
 			for r in m.by_seat: r.skill = randf_range(0.65, 1.0)
 			play(g)
 			while m.stage == "play": m.tick(1 / 60.0)
-			secs += m.game.t / 8
+			secs += m.game.t / rounds
 			for r in m.winners: wins[r.seat] = wins.get(r.seat, 0) + 1
 		ok(secs >= 9 and secs < 50 and (wins.size() > 1), "%s, %d raccoons: %.0f s, won by %d different seats" % [m.game.title(), n, secs, wins.size()])
 func finish() -> void:

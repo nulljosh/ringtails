@@ -5,11 +5,12 @@ jobs:
   rules:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    strategy: { fail-fast: false, matrix: { part: ["rules", "party 2", "party 8"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot
       - run: |
           set -o pipefail
-          timeout 300 godot --headless --path godot -- --qa rules 2>&1 | tee qa.log
+          timeout 300 godot --headless --path godot -- --qa ${{ matrix.part }} 2>&1 | tee qa.log
           ! grep -E 'SCRIPT ERROR|SHADER ERROR' qa.log
           grep -q 'QA ALL GOOD' qa.log

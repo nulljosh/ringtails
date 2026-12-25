@@ -67,7 +67,7 @@ jobs:
       - name: Godot
         run: |
           curl -sSfL --retry 3 -o g.zip "https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_${{ matrix.file }}.zip"
-          mkdir g && cd g && (unzip -q ../g.zip || tar -xf ../g.zip) && cd ..
+          mkdir g && cd g && (unzip -q ../g.zip || /c/Windows/System32/tar.exe -xf ../g.zip) && cd ..
           case ${{ matrix.who }} in mac) G=g/Godot.app/Contents/MacOS/Godot;; windows) G=$(ls g/*console.exe);; *) G=$(ls g/Godot*); chmod +x $G;; esac
           echo "G=$PWD/$G" >> $GITHUB_ENV
           "$PWD/$G" --headless --path godot --import > import.log 2>&1 || true

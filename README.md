@@ -24,6 +24,10 @@ Knocked out? You're not done. Run to aim, shove to throw a pie at whoever is lef
 
 Some rounds come with a twist, like moon gravity or very big heads. The last round pays double.
 
+Between games you all run down a hallway with three doors, and the door with the most animals at it is the next game. With an even number of you, one round is played in two crews. At the end of the night there are two extra prizes, for things like the most shoves or the best shot with a pie, and they can change who wins.
+
+New here? [Watch a raccoon explain it](https://ringtails.jaybulb.com/#how). It has won once.
+
 ## Controls
 
 | Player | Run | Jump | Shove |

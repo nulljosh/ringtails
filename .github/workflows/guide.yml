@@ -8,13 +8,14 @@ concurrency:
   group: guide-${{ github.ref }}
   cancel-in-progress: true
 env: { GV: "4.7.2" }
+permissions: { contents: read, actions: read }
 jobs:
   film:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { part: [a, b, c, d, e] }
+      matrix: { part: [c] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/godot
@@ -50,6 +51,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "part-*", merge-multiple: true }
+      - uses: actions/download-artifact@v4 # the other parts are from the third cut
+        with: { pattern: "part-[abde]", merge-multiple: true, run-id: 51739733885, github-token: "${{ github.token }}" }
       - run: |
           command -v ffmpeg > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null; }
           for p in a b c d e; do echo "file $p.mkv"; done > list.txt

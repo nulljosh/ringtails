@@ -303,6 +303,19 @@ func act() -> void: # nudges from the director
 				me.knock(out_ * 19 + Vector3(0, 7, 0), 1.6)
 			if me.out and s < 0: spoilt = true
 		"clock":
+			var bird = who(2)
+			if bird.out: # blown up, he hangs in the air for a moment, looking at us, and then he remembers to fall
+				while g.clocks.size(): g.clocks.pop_back().node.queue_free() # nobody else gets one, this is his moment
+				if not mem.has("up"):
+					mem.up = Vector3(clampf(bird.position.x, -4, 4), 0, clampf(bird.position.z, -2, 2))
+					mem.went = s
+				var fall := maxf(0, s - at("he looks") - 1.6)
+				bird.position = mem.up + Vector3(0, 3.4 * (1 - exp(-5 * (s - mem.went))) + sin(s * 5) * 0.08 - 16 * fall * fall, 0)
+				bird.vel = Vector3.ZERO
+				bird.stun = 0
+				bird.face = 0
+				bird.cheer = fall == 0 # arms going round and round
+				return
 			var c = g.clocks[0] if g.clocks.size() else null
 			if c and c.fuse > 0.1:
 				var to = {4: me, 0: who(2)}.get(c.who.seat)
@@ -465,6 +478,10 @@ func frame() -> void:
 		"clock":
 			closer(c, at("hands you"), 0, Vector3(2.5, 5, 8), Vector3(1, 4.2, 7))
 			closer(c, cue() - 1.0, 2, Vector3(-1, 4, 6.6), Vector3(0, 5, 8))
+<<<<<<< HEAD
+=======
+			if mem.has("up"): closer(c, mem.went + 0.45, 2, Vector3(0.8, 0.5, 6.4), Vector3(0.2, 0.1, 4.6))
+>>>>>>> two
 		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
 		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
 		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
@@ -487,7 +504,11 @@ func frame() -> void:
 	if c.seat >= 0:
 		var p: Vector3 = who(c.seat).position
 		# a bit to the right, clear of his face in the corner
+<<<<<<< HEAD
 		var on := Vector3(clampf(p.x, -9.5, 9.5) - c.from.length() * 0.12, clampf(p.y, -1.2, 2) + 0.8, clampf(p.z, -5, 5))
+=======
+		var on := Vector3(clampf(p.x, -9.5, 9.5) - c.from.length() * 0.12, clampf(p.y, 1.5 if mem.has("up") else -1.2, 4 if mem.has("up") else 2) + 0.8, clampf(p.z, -5, 5))
+>>>>>>> two
 		m.shot.look = on if fresh or m.shot.look.distance_to(on) > 6 else m.shot.look.lerp(on, 0.25)
 func closer(c: Dictionary, when: float, seat: int, from: Vector3, to: Vector3) -> void: # from this moment, film them from here
 	if s < when: return

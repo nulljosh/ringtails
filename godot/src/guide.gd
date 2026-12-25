@@ -42,6 +42,7 @@ var bus := 0
 var duck := 0.0
 var level := 0.0
 var clock := 0.0
+var beat := DT
 var cam: FaceCam
 var over: Over
 
@@ -136,7 +137,7 @@ func step() -> void:
 	act()
 	m.tick(DT)
 	watch()
-func tick(_main, _dt: float) -> void: # main plays the game on after this, once a frame
+func tick(_main, _dt: float) -> void: # main plays the game on after this, once a frame, with `beat` for a time step
 	if s > 0: watch()
 	s += DT
 	clock += DT
@@ -275,7 +276,8 @@ func setup() -> void:
 		"floor": who(1).bot = false
 		"soda":
 			g.next_can = 99.0
-			g.soda(Vector3(0, 0, 0.6))
+			mem.can = g.soda(Vector3(0, 0, 0.6))
+			g.cans = [] # nobody else can kick it until he does
 			g.prize.position = Vector3(5, 6, -3)
 		"last":
 			who(HOST).position = Vector3(0, 0, 2.4)
@@ -308,6 +310,18 @@ func act() -> void: # nudges from the director
 			if name == "last":
 				if s < 2: me.score = 0.0 # nine and a bit seconds, then
 				if s > cue() - 0.8: for r in m.by_seat: if r.seat != HOST: r.skill = 3.0
+		"soda":
+			if s > cue() - 1.25 and not mem.has("back"):
+				mem.back = true
+				g.cans = [mem.can]
+		"floor": # a slower floor, and one tile that waits for its line
+			for r in g.alive():
+				var i: int = g.at(r.position)
+				if i < 0 or g.life[i] <= 0: continue
+				g.life[i] = minf(3, g.life[i] + DT * 2.6)
+				if r.seat == 1 and s > cue() - 2.0: g.life[i] = 1.6 if s < cue() - 1.1 else 0.9 if s < cue() - 0.25 else 0.01
+				elif r.seat == 1: g.life[i] = maxf(g.life[i], 0.6)
+				g.tiles.set_instance_color(i, g.shades[ceili(g.life[i]) - 1])
 		"rug":
 			if g.state == 2 and not mem.has("long"):
 				mem.long = true
@@ -348,7 +362,7 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 						r.want_shove = true
 		"middle": g.go(r, Vector3(cos(s * 2.2), 0, sin(s * 2.2)) * 0.9, 0.8)
 		"floor":
-			if r.seat == 1 and s > cue() - 0.8:
+			if r.seat == 1 and s > cue() - 1.9:
 				r.move = Vector2.ZERO
 				r.want_jump = 0
 			else: g.think(r, DT)
@@ -393,8 +407,8 @@ func drive(r) -> void: # Biscuit's paws, and those of anyone else with a part to
 				r.want_shove = false
 		"soda":
 			r.move = Vector2.ZERO
-			if g.cans.size() and not mem.has("shook"):
-				var c: Dictionary = g.cans[0]
+			if not mem.has("shook"):
+				var c: Dictionary = mem.can
 				var spot: Vector3 = c.node.position + Vector3(-1.1, 0, 0)
 				if s < cue() - 1.35: g.go(r, spot)
 				else:
@@ -515,10 +529,25 @@ class FaceCam extends Control:
 		var dark := Kit.mat(Color("1d1722"))
 		var skin := Kit.mat(Color("51475c"))
 		var pale := Kit.mat(Color("f2e9df"))
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var half := SphereMesh.new()
+		half.radius = 1.0
+		half.height = 1.0
+		half.is_hemisphere = true
+		half.radial_segments = 28
+		half.rings = 10
 		for k in [-1.0, 1.0]:
 			eyes.append(Kit.ball(h, Vector3(0.17 * k, 0.05, 0.372), Vector3(0.1, 0.11, 0.065), white))
 			pupils.append(Kit.ball(h, Vector3(0.16 * k, 0.045, 0.424), Vector3(0.05, 0.06, 0.03), dark))
-			lids.append(Kit.ball(h, Vector3(0.17 * k, 0.05, 0.37), Vector3(0.112, 0.122, 0.092), skin))
+			var lid := Node3D.new() # half a shell that turns down over the eye
+			h.add_child(lid)
+			lid.position = Vector3(0.17 * k, 0.05, 0.37)
+			lid.scale = Vector3(0.112, 0.122, 0.092)
+			var shell_ := MeshInstance3D.new()
+			shell_.mesh = half
+			shell_.material_override = skin
+			lid.add_child(shell_)
+			lids.append(shell_)
 			brows.append(Kit.box(h, Vector3(0.18 * k, 0.22, 0.37), Vector3(0.18, 0.04, 0.05), pale))
 			corners.append(Kit.ball(h, Vector3(0.09 * k, -0.2, 0.455), Vector3(0.018, 0.018, 0.015), dark))
 		mouth = Kit.ball(h, Vector3(0, -0.205, 0.45), Vector3(0.09, 0.012, 0.035), Kit.mat(Color("3a1424")))
@@ -535,7 +564,7 @@ class FaceCam extends Control:
 		lens.fov = 41
 		port.add_child(lens)
 		var shader := Shader.new()
-		shader.code = "shader_type canvas_item; uniform vec2 px = vec2(300.0, 236.0); uniform float r = 26.0; void fragment() { vec2 d = abs(UV - 0.5) * px - (px * 0.5 - r); float a = length(max(d, vec2(0.0))) - r; COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0 - smoothstep(-1.0, 0.5, a)); }"
+		shader.code = "shader_type canvas_item; uniform vec2 px = vec2(300.0, 236.0); uniform float r = 26.0; void fragment() { vec2 d = abs(UV - 0.5) * px - (px * 0.5 - r); float a = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r; COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0 - smoothstep(-1.0, 0.5, a)); }"
 		mask.shader = shader
 		view.texture = port.get_texture()
 		view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -635,9 +664,9 @@ class FaceCam extends Control:
 			pupils[i].position = Vector3(0.16 * k + glance, 0.045 - glance * 0.4, 0.424)
 			pupils[i].scale = Vector3(0.05, 0.06, 0.03) * (0.8 if now.eye > 1.15 else 1.0)
 			pupils[i].scale.z = 0.03
-			lids[i].position.y = 0.05 + 0.2 * (1 - shut)
-			lids[i].visible = shut > 0.1
-			brows[i].position.y = 0.215 + now.brow + (now.odd if i == 1 else 0.0) + loud * 0.012
+			lids[i].rotation.x = lerpf(-1.25, 1.3, shut)
+			lids[i].get_parent().scale = Vector3(0.112, 0.122, 0.092) * maxf(1, now.eye)
+			brows[i].position.y = 0.2 + now.brow + (now.odd if i == 1 else 0.0) + loud * 0.012
 			brows[i].rotation.z = -now.tilt * k
 			corners[i].position = Vector3((0.085 + 0.012 * absf(now.smile) - 0.02 * open) * k, -0.2 + 0.024 * now.smile, 0.452)
 		mouth.scale = Vector3(0.085 - 0.012 * open, 0.012 + 0.062 * open, 0.035)

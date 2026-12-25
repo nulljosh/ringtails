@@ -135,6 +135,7 @@ func _process(dt: float) -> void:
 		get_tree().quit(1)
 		return
 	dt = minf(dt, 0.05)
+	if film and "beat" in film: dt = film.beat # to the last decimal, or a crowd goes another way than it did in rehearsal
 	if film: film.tick(self, dt)
 	if net.on: net.run(dt)
 	else: tick(dt)

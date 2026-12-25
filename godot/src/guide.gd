@@ -454,6 +454,9 @@ func frame() -> void:
 		"snacks": closer(c, at("Or,"), 0, Vector3(2, 5.4, 8.4), Vector3(0, 4.4, 7))
 		"rug": closer(c, at("you stand"), 0, Vector3(1.5, 4.6, 6.4), Vector3(0, 3.4, 5))
 		"last": closer(c, at("That's fine"), 0, Vector3(2, 5, 8), Vector3(0, 4, 6.6))
+		"friends":
+			if s > at("That's how I met"): m.hud.visible = false # there he is
+			closer(c, at("That's how I met"), 1, Vector3(1.5, 3.2, 6.4), Vector3(0.5, 2.4, 4.6))
 		"win":
 			if m.stage == "play": closer(c, 0, 0, Vector3(1, 4, 6.6), Vector3(1, 4, 6.6))
 			else: closer(c, cue(), 0, Vector3(3, 4.4, 8), Vector3(-1.6, 2.6, 5.4))

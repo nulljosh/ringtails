@@ -8,6 +8,8 @@ const HOME := "ringtails.jaybulb.com"
 const LETTERS := "BCDFGHJKLMNPRSTVWXZ" # no vowels, so no rude words, and nothing that looks like a number
 const PLAY := 2 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
 const READY := 8 # seen enough of the practice
+const CHANGE := 16 # wants to be another animal. Only looks, so older versions just miss it
+const WHO := 31 << 5 # the animal somebody picked last time, counted from one
 const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0
 const PACK := 3 # steps in one message
@@ -232,14 +234,17 @@ func between() -> void: # a new game: whoever is waiting takes over from a bot, 
 		elif order.size() < 8: order.append(id)
 	waiting = []
 	main.crowd = maxi(main.by_seat.size(), order.size())
-	var b := {start = randi(), crowd = main.crowd, order = order, party = main.standing()}
+	var b := {start = randi(), crowd = main.crowd, order = order, cast = main.cast, party = main.standing()}
 	post(b)
 	open(b)
 func begin() -> void: # a fresh lobby, the same for everyone
 	flush()
+	var kept := [] # people move up when somebody leaves, and take their animal along
+	for i in order.size(): if order[i] != 0: kept.append(main.cast[i])
+	main.cast = kept + main.cast.filter(func(a): return not kept.has(a))
 	order = (order + waiting).filter(func(id): return id != 0)
 	waiting = []
-	var b := {start = randi(), crowd = main.crowd, order = order}
+	var b := {start = randi(), crowd = main.crowd, order = order, cast = main.cast}
 	post(b)
 	open(b)
 func hear(p: PackedByteArray) -> void:
@@ -247,7 +252,7 @@ func hear(p: PackedByteArray) -> void:
 	var x = bytes_to_var(p.slice(1))
 	if not x is PackedInt32Array or x.size() != 3: return
 	var old: int = heard[int(p[0])][1] if heard.has(int(p[0])) else 0
-	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY)]
+	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY | CHANGE | WHO)]
 func flush() -> void:
 	if pack.size(): post([pack[0][2], pack.map(func(x): return [x[0], x[1]])])
 	pack = []
@@ -259,6 +264,7 @@ func open(b: Dictionary) -> void:
 	order = b.order.duplicate()
 	seat = order.find(me)
 	main.humans = range(order.size()).map(func(i): return main.NET + i)
+	main.recast(b.get("cast"))
 	main.crew(0) # nothing left over from before, or two computers would differ
 	main.crowd = b.crowd
 	main.rested = 0.0
@@ -269,6 +275,7 @@ func open(b: Dictionary) -> void:
 	if b.has("party"): main.carry_on(b.party)
 	else:
 		main.lounge()
+		if not hosting and seat >= 0 and main.cast[seat] != main.mine: want |= (main.mine + 1) << 5
 		if order.size() > 1: main.sound.play("ding")
 func step(enter: bool, ins: PackedInt32Array) -> void:
 	seed(hash([start, n]))
@@ -283,6 +290,8 @@ func step(enter: bool, ins: PackedInt32Array) -> void:
 		if presses & 1: r.want_jump = 0.13
 		if presses & 2: r.want_shove = true
 		if presses & READY: main.set_ready(i)
+		if presses & CHANGE: main.swap(i)
+		if presses & WHO: main.become(i, ((presses & WHO) >> 5) - 1)
 	if enter: main.advance()
 	main.tick(STEP)
 	if n % 60 == 0 and OS.has_feature("web"): JavaScriptBridge.eval("(window.ringtails=window.ringtails||[]).push('%d %d %s %s');ringtails.length>400&&ringtails.shift()" % [start, n, main.stage, check()])
@@ -317,7 +326,9 @@ func lead() -> void:
 		pack.append([enter, ins, check() if pack.is_empty() else 0])
 		step(enter, ins)
 		if pack.size() >= PACK: flush()
-		if was != "lounge" and main.stage == "lounge": begin()
+		if was != "lounge" and main.stage == "lounge":
+			main.deal(order.size()) # new faces for the bots
+			begin()
 		elif was != "card" and main.stage == "card": between()
 		if public and ((main.stage == "lounge" and main.s > PATIENCE) or (main.stage == "podium" and main.s > 9)): go = true
 func follow(dt: float) -> void:

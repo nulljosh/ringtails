@@ -118,6 +118,7 @@ func run(main, args) -> void:
 	elif args.size() > i and args[i] == "speed": speed()
 	elif args.size() > i + 2 and args[i] == "balance": balance(int(args[i + 1]), args[i + 2].split(","))
 	else:
+		looks()
 		rules()
 		thumbs()
 		ok(m.sound.log.has("land") and (m.sound.log.has("step") or m.sound.log.has("step2")), "people hear their own feet")
@@ -131,10 +132,11 @@ func online() -> void: # two computers given the same presses must play the same
 		m.net.open({start = 99, crowd = 4, order = [1, 2]})
 		for i in 5400:
 			var way: int = 100 if i % 120 < 60 else -100
-			m.net.step(i in [60, 150], PackedInt32Array([0, way, int(i % 90 == 0), way, 0, 2 * int(i % 70 == 0)]))
+			m.net.step(i in [60, 150], PackedInt32Array([0, way, int(i % 90 == 0), way, 0, 2 * int(i % 70 == 0) + m.net.CHANGE * int(i == 40)]))
 			if i == 50 and again == 0: ok(m.by_seat[1].position.x > m.game.spawn(1, 4).x + 0.5, "a friend online can run")
 		if again == 0: ok(m.round_no > 1, "an online party gets past its first game")
 		ends.append(m.net.check())
+		if again == 0: ok(m.by_seat[1].kind == "cat", "a friend online can be another animal") # four are playing, so the fifth is free
 		m.net.leave()
 	ok(ends[0] == ends[1], "the same presses give the same party on every computer")
 	m.net.on = true
@@ -167,6 +169,14 @@ func online() -> void: # two computers given the same presses must play the same
 	m.net.hear(PackedByteArray([7]) + var_to_bytes(PackedInt32Array([100, 0, 2])))
 	m.net.lead_for(0.1)
 	ok(m.by_seat[1].vel.x > 1 and m.by_seat[1].cool > 0, "the host hears them run and shove, and ignores rubbish")
+	m.net.hear(PackedByteArray([2]) + var_to_bytes(PackedInt32Array([0, 0, (1 + m.cast[3]) << 5])))
+	var bot: String = m.by_seat[3].kind
+	var friend: String = m.by_seat[1].kind
+	m.net.lead_for(0.1)
+	ok(m.by_seat[1].kind == bot and m.by_seat[3].kind == friend, "a friend brings their own animal, and the bot who had it takes theirs")
+	m.net.hear(PackedByteArray([2]) + var_to_bytes(PackedInt32Array([0, 0, (1 + m.cast[0]) << 5])))
+	m.net.lead_for(0.1)
+	ok(m.by_seat[1].kind == bot, "but not if somebody else is it")
 	m.net.go = true
 	m.net.lead_for(0.1)
 	m.net.arrived(3)
@@ -395,6 +405,52 @@ func rules() -> void:
 	ok(m.stage == "card" and not m.paused, "and START carries on from there")
 	m.lounge()
 
+func looks() -> void: # the animals, and the sound switches
+	m.set_crowd(8)
+	var seen := {}
+	for r in m.by_seat: seen[r.kind] = true
+	ok(seen.size() == 8 and m.by_seat[0].kind == "raccoon", "eight different animals, and you start as the raccoon")
+	m.join(0)
+	var bots: Array = m.cast.slice(1)
+	m.lounge()
+	ok(m.by_seat[0].kind == "raccoon" and m.cast.slice(1) != bots, "a new party brings new bots, and you stay who you are")
+	m.set_crowd(3)
+	seen = {}
+	for i in Critter.KINDS.size():
+		var r = m.by_seat[0]
+		seen[r.kind] = true
+		ok(r.legs.size() == 2 and r.arms.size() == 2 and r.smears.size() == 5 and m.cast.size() == 8 and m.cast.all(func(a): return m.cast.count(a) == 1), "%s is dressed, and nobody is twins" % r.title)
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		if i % 2: key(KEY_C, true)
+		else:
+			e.position = Vector2(m.hud.size.x / 2 - 4 * (m.hud.wide(8) + 8) + 30, m.hud.size.y - 40)
+			m._input(e)
+	ok(seen.size() >= 14, "your card goes through every animal the others aren't, %d" % seen.size())
+	for x in m.sound.bank: if x.begins_with("cry_") and seen.has(x.substr(4)): ok(m.sound.log.has(x), "%s is heard" % x)
+	m.humans = [0, 10, 11]
+	m.set_crowd(4)
+	var third: String = m.by_seat[2].kind
+	m.unplugged(0, false)
+	ok(m.by_seat[1].device == 11 and m.by_seat[1].kind == third, "moving up a seat, you stay who you are")
+	m.humans = [0]
+	m.set_crowd(3)
+	var at: Vector2 = m.hud.switches()[0][0].get_center()
+	m.hud.poke(at)
+	ok(not Sound.is_on("Music") and Sound.is_on("Sounds"), "music off, sounds still on")
+	m.enter("play")
+	m.paused = true
+	m.finger(0, m.hud.switches()[1][0].get_center())
+	ok(m.paused and not Sound.is_on("Sounds"), "sounds off from the pause screen")
+	m.paused = false
+	ok(m.hud.switches().is_empty(), "no switches in the way of a game")
+	key(KEY_0, true)
+	ok(Sound.is_on("Music") and Sound.is_on("Sounds"), "0 brings both back")
+	m.set_touchy(false)
+	m.humans = []
+	m.lounge()
+
 func party(n: int) -> void: # whole parties, all bots
 	var wins := {}
 	var times := {}
@@ -429,7 +485,7 @@ func party(n: int) -> void: # whole parties, all bots
 	ok(best["Golden Doughnut"].max() >= 4, "somebody can hold the doughnut, best %s" % best["Golden Doughnut"].max())
 	if n == 8:
 		for x in m.sound.bank:
-			if not x.begins_with("music") and not x in ["step", "step2", "land", "sad", "tap"]: ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x) # those five are only for people, never bots
+			if not x.begins_with("music") and not x.begins_with("cry_") and not x in ["step", "step2", "land", "sad", "tap"]: ok(m.sound.log.get(x, 0) > 0, "sound %s is used" % x) # those five are only for people, never bots
 	print("TOP SCORES ", best)
 	print("TIMES ", times.keys().map(func(g): return "%s %.0f" % [g, times[g] / runs[g]]))
 	print("BENCH %.2f ms a tick, wins by seat %s" % [(Time.get_ticks_msec() - t0) / float(frames), wins])

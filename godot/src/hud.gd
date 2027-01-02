@@ -1,7 +1,5 @@
-class_name Hud extends Control
+class_name Hud extends Faces
 # Everything drawn flat on top: names, scores, title cards.
-const INK := Color("1a1122")
-const CREAM := Color("fff6e6")
 const GOLD := Color("ffd23e")
 const REACH := 85.0 # how far the thumb stick travels
 const CARRY_ON := Rect2(-330, 20, 310, 90) # from the middle of the screen
@@ -11,7 +9,6 @@ var font: Font = load("res://assets/font.ttf")
 var feed := []
 var shout := {}
 var clock := 0.0
-var on: CanvasItem = self # what the helpers below draw onto
 var boxes := {}
 var edge := Vector3.ZERO # what a phone's notch and home bar cover: left, right, bottom
 var cards: Array = [] # one a raccoon, then the help panel, then the curtain
@@ -60,10 +57,10 @@ func place() -> void: # who shows where, and has anything changed?
 		if not p.visible: continue
 		p.position = Vector2(size.x / 2 + (i - (n - 1) / 2.0) * (cw + 8) - cw / 2, size.y - (84 if lobby else 72) - edge.z)
 		var r = main.by_seat[i] if i < main.by_seat.size() else null
-		p.says([lobby, cw, r != null, r.bot, r.device, main.net.seat, r.out, r.points, seat_note(r)] if r else [lobby, cw])
+		p.says([lobby, cw, r != null, r.bot, r.device, r.animal, main.net.seat, r.out, r.points, seat_note(r)] if r else [lobby, cw])
 	cards[8].visible = lobby
 	cards[8].says([size, main.touchy, edge])
-	cards[9].says([main.paused, snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
+	cards[9].says([main.paused, Sound.is_on("Music"), Sound.is_on("Sounds"), snappedf(main.fade, 0.01), size, main.touchy, main.upright()])
 	cards[10].visible = main.touchy and main.stage in ["lounge", "learn", "count", "play", "end"]
 	cards[10].says([size, edge, lobby, main.thumb, main.thumb_from.round(), main.thumb_at.round(), main.pushed.values()])
 func pills() -> Array: # the buttons in the lobby: where, what they say, what they do, and is it a big one?
@@ -79,7 +76,25 @@ func pills() -> Array: # the buttons in the lobby: where, what they say, what th
 		[Rect2(mid - 205, 338, 200, 48), "Send link" if main.touchy and net.web else keys.call("Copy link", "H"), net.share, false],
 		[Rect2(mid + 5, 338, 200, 48), "Leave", main.quit, false]]
 	return [[Rect2(mid - 100, 338, 200, 48), "Leave", main.quit, false]]
+func switches() -> Array: # music and sounds, on or off: the lobby's corner, or under the pause buttons
+	var on_pause: bool = main.paused
+	if not on_pause and main.stage != "lounge": return []
+	var all := []
+	for i in 2:
+		var b: String = ["Music", "Sounds"][i]
+		var r := Rect2(size / 2 + Vector2(-330 + i * 350, 126), Vector2(310, 70)) if on_pause else Rect2(24 + edge.x, 24 + i * 58, 160, 50)
+		all.append([r, "%s %s" % [b, "on" if Sound.is_on(b) else "off"], main.flip.bind(b), Sound.is_on(b)])
+	return all
+func switch_(x: Array) -> void:
+	panel(x[0], Color(INK, 0.8), x[0].size.y / 2, 0)
+	var c: Vector2 = x[0].get_center()
+	words(x[1], c.x, c.y, 28 if main.paused else 20, GOLD if x[3] else Color(CREAM, 0.55), 0.5, 0)
 func poke(at: Vector2) -> bool:
+	for x in switches():
+		if x[0].grow(4).has_point(at):
+			x[2].call()
+			main.sound.play("tap")
+			return true
 	if main.stage != "lounge" or main.paused: return false
 	for x in pills():
 		if x[0].grow(4).has_point(at):
@@ -151,40 +166,6 @@ func panel(r: Rect2, c: Color, round := 16.0, edge := 0.0) -> void:
 		s.border_color = INK
 		boxes[k] = s
 	on.draw_style_box(boxes[k], r)
-func face(x: float, y: float, k: float, r, sad := false) -> void: # a little head: their own shape, with a ring in their colour
-	var at := Vector2(x, y)
-	var fur: Color = Critter.FUR[r.seat]
-	var eye := Vector2(8, -2)
-	for m in [-1, 1]:
-		match r.kind:
-			"raccoon", "bear":
-				on.draw_circle(at + Vector2(15 * m, -14) * k, 8.5 * k, INK)
-				on.draw_circle(at + Vector2(15 * m, -14) * k, 5.5 * k, fur)
-			"cat", "fox":
-				for h in 2: on.draw_colored_polygon(PackedVector2Array([at + Vector2((22 - h * 3) * m, -4) * k, at + Vector2((19 - h) * m, -27 + h * 6) * k, at + Vector2((4 + h * 3) * m, -16) * k]), fur if h else INK)
-			"rabbit":
-				on.draw_line(at + Vector2(8 * m, -12) * k, at + Vector2(11 * m, -33) * k, INK, 12 * k)
-				on.draw_line(at + Vector2(8 * m, -12) * k, at + Vector2(11 * m, -31) * k, fur, 7 * k)
-			"frog":
-				eye = Vector2(11, -15)
-				on.draw_circle(at + Vector2(11 * m, -15) * k, 9.5 * k, INK)
-				on.draw_circle(at + Vector2(11 * m, -15) * k, 7.5 * k, fur)
-	on.draw_circle(at, 22 * k, INK)
-	on.draw_circle(at, 20 * k, r.tint)
-	on.draw_circle(at, 16.5 * k, fur)
-	if r.kind == "penguin": for m in [-1, 1]: on.draw_circle(at + Vector2(6 * m, 0) * k, 8.5 * k, CREAM)
-	for m in [-1, 1]:
-		var e := at + Vector2(eye.x * m, eye.y) * k
-		if r.kind == "raccoon": on.draw_circle(e, 7 * k, INK)
-		if sad:
-			for q in [-1, 1]: on.draw_line(e + Vector2(-3, 3 * q) * k, e + Vector2(3, -3 * q) * k, CREAM if r.kind == "raccoon" else INK, 2 * k)
-		else:
-			on.draw_circle(e, 4 * k, CREAM)
-			on.draw_circle(e, 2.2 * k, INK)
-	match r.kind:
-		"duck", "penguin": on.draw_colored_polygon(PackedVector2Array([at + Vector2(-8, 5) * k, at + Vector2(8, 5) * k, at + Vector2(0, 13) * k]), Color("ff9d2e"))
-		"frog": on.draw_line(at + Vector2(-8, 7) * k, at + Vector2(8, 7) * k, INK, 2.2 * k)
-		_: on.draw_circle(at + Vector2(0, 7) * k, 3.4 * k, Color("ff9db4") if r.kind in ["rabbit", "cat"] else INK)
 func pop(t: float) -> float: # overshoot, then settle
 	var u := clampf(t * 4, 0, 1)
 	return 1 + 2.7 * pow(u - 1, 3) + 1.7 * pow(u - 1, 2)
@@ -197,7 +178,8 @@ func _draw() -> void:
 		"lounge":
 			var k := 1 + sin(clock * 2.4) * 0.02
 			words("RINGTAILS", w / 2, 100, 128 * k, GOLD)
-			words("Eight animals. Somebody else's house.", w / 2, 184, 27, CREAM)
+			words("Sixteen animals. Somebody else's house.", w / 2, 184, 27, CREAM)
+			if not main.paused: for x in switches(): switch_(x)
 			var glow := 0.75 + 0.25 * sin(clock * 5)
 			var alone: bool = main.net.sock == null and not main.net.looking
 			if not main.net.looking and not (main.net.public and main.net.hosting == false): panel(start_box(), Color(INK, 0.8) if alone else GOLD, 25 if alone else 30, 0 if alone else 4)
@@ -263,6 +245,7 @@ func curtain() -> void:
 		else:
 			words("ESC carry on      BACKSPACE leave the party", w / 2, h * 0.55, 30, GOLD)
 			if main.humans.any(func(d): return d >= main.PADS): words("Gamepad: START carry on      BACK leave the party", w / 2, h * 0.62, 30, GOLD)
+		for x in switches(): switch_(x)
 	if main.fade > 0: on.draw_rect(Rect2(0, 0, w, h), Color(INK, main.fade))
 	if main.upright():
 		on.draw_rect(Rect2(0, 0, w, h), INK)
@@ -324,12 +307,12 @@ func help() -> void:
 	var w := size.x
 	var h := size.y
 	if main.touchy:
-		panel(Rect2(w / 2 - 270, h - 140 - edge.z, 540, 46), Color(INK, 0.72), 18)
-		words("Tap a seat below to change how many play", w / 2, h - 117 - edge.z, 22, CREAM)
+		panel(Rect2(w / 2 - 300, h - 140 - edge.z, 600, 46), Color(INK, 0.72), 18)
+		words("Tap your card to change animal, or another to change how many", w / 2, h - 117 - edge.z, 19, CREAM)
 		return
 	panel(Rect2(w / 2 - 590, h - 158, 1180, 68), Color(INK, 0.72), 18)
 	words("Join:  WASD, jump SPACE, shove F      Arrows, jump PERIOD, shove SLASH      IJKL, jump U, shove O      Gamepad: A jump, X shove", w / 2, h - 134, 19, CREAM)
-	words("- and +, or LB and RB, change the number of bots     F11 full screen      0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
+	words("- and +, or LB and RB, change the number of bots     C, Y or a click on your card changes your animal     F11 full screen     0 sound", w / 2, h - 106, 17, Color(CREAM, 0.75))
 func scores(w: float, h: float, s: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color(INK, 0.62 * minf(1, s * 4)))
 	words("Scores" if main.round_no < main.rounds else "Final scores", w / 2, 66, 76 * pop(s), GOLD)

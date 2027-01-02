@@ -1,6 +1,6 @@
 # Ringtails
 
-A party game for 1 to 8 players: a raccoon, a penguin, a duck, a bear, a cat, a fox, a frog and a rabbit in somebody else's house. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium. Bots fill the empty seats.
+A party game for 1 to 8 players, as animals in somebody else's house. There are sixteen to be, from a raccoon and a penguin to an elephant, a moose and a turtle, and the bots come as different ones every party. Everybody plays at once: run, jump and shove through quick games, back to back, until one of you is dancing on the podium. Bots fill the empty seats.
 
 It's free, and it plays in the browser with nothing to install. On a computer, use a keyboard or gamepads. On a phone, hold it sideways and use your thumbs.
 
@@ -34,9 +34,11 @@ Some rounds come with a twist, like moon gravity or very big heads. The last rou
 | Gamepad | Stick | A | X |
 | Phone | Left thumb | Jump button | Shove button |
 
-Press any of your keys to join, then Enter to start. `-` and `+` change the number of players, `0` turns the sound off, `F11` is full screen and `Esc` pauses.
+Press any of your keys to join, then Enter to start. `-` and `+` change the number of players, `C` or a click on your card in the lobby changes your animal (Y on a gamepad, a tap on a phone), `0` turns the sound off, `F11` is full screen and `Esc` pauses.
 
-On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of players. If a gamepad drops out during a party, the game pauses. In the lobby, a bot takes its seat until you press a button to join again.
+On a gamepad, Start starts the party and pauses it, Back leaves while paused, and LB and RB change the number of players. Music and sounds have their own switches, in the corner of the lobby and on the pause screen, and the game remembers them.
+
+If a gamepad drops out during a party, the game pauses. In the lobby, a bot takes its seat until you press a button to join again.
 
 ## Play online
 

@@ -64,10 +64,16 @@ var finished := false
 var driven := false # tests and films call tick themselves
 var film
 var crown := Node3D.new()
+var cast: Array = [] # which animal sits where. All eight seats, even the empty ones
+var mine := 0 # the animal you picked last, a raccoon until you do
+var dice := RandomNumberGenerator.new() # the cast has its own, so online games stay in step
+var kept := ConfigFile.new()
 
 func _ready() -> void:
 	sound = Sound.new()
 	add_child(sound)
+	if OS.get_cmdline_user_args().is_empty(): remember()
+	else: dice.seed = 4 # films and tests always get the same animals
 	fx = Fx.new()
 	add_child(fx)
 	light.rotation_degrees = Vector3(-58, -28, 0)
@@ -126,7 +132,57 @@ func _process(dt: float) -> void:
 	if net.on: net.run(dt)
 	else: tick(dt)
 
+# MARK: settings, kept on this device
+func remember() -> void:
+	kept.load("user://settings.cfg") # nothing there the first time, and that's fine
+	for b in ["Music", "Sounds"]: Sound.turn_on(b, bool(kept.get_value("sound", b, true)))
+	mine = clampi(int(kept.get_value("you", "animal", 0)), 0, Critter.KINDS.size() - 1)
+func keep(section: String, key: String, x) -> void:
+	if not OS.get_cmdline_user_args().is_empty(): return
+	kept.set_value(section, key, x)
+	kept.save("user://settings.cfg")
+func hear(b: String, yes: bool) -> void:
+	Sound.turn_on(b, yes)
+	keep("sound", b, yes)
+func flip(b: String) -> void: hear(b, not Sound.is_on(b))
+
 # MARK: people
+func deal(people: int) -> void: # new faces for the bots, people keep theirs
+	var deck := range(Critter.KINDS.size())
+	for i in range(deck.size() - 1, 0, -1):
+		var j := dice.randi_range(0, i)
+		var x = deck[i]
+		deck[i] = deck[j]
+		deck[j] = x
+	cast = cast.slice(0, people) if people and cast else [mine]
+	cast = (cast + deck.filter(func(a): return not cast.has(a))).slice(0, 8)
+	for k in Kit.meshes.keys(): if k.begins_with("head") or k.begins_with("body"): Kit.meshes.erase(k) # last party's
+func recast(x) -> void: # from the host. Looks only, so anything odd just means the usual eight
+	cast = range(8)
+	if x is Array and x.size() == 8 and x.all(func(a): return a is int and a >= 0 and a < Critter.KINDS.size()): cast = x.duplicate()
+func swap(seat: int) -> void: # the next animal nobody else is
+	if stage != "lounge" or seat < 0 or seat >= by_seat.size(): return
+	var a: int = cast[seat]
+	for i in Critter.KINDS.size():
+		a = (a + 1) % Critter.KINDS.size()
+		if not cast.slice(0, by_seat.size()).has(a): break
+	var at := cast.find(a) # an empty seat had it
+	if at >= 0: cast[at] = cast[seat]
+	cast[seat] = a
+	var r = by_seat[seat]
+	r.dress(a)
+	r.squash_v = 9
+	sound.play("cry_" + r.kind)
+	if r.device >= 0 and (seat == net.seat if net.on else seat == 0):
+		mine = a
+		keep("you", "animal", a)
+func change(d: int) -> void: # somebody wants to be another animal
+	if net.on: net.want |= Online.CHANGE
+	else: for r in by_seat: if r.device == d: swap(r.seat)
+func tap_seat(seat: int) -> bool: # your own card changes your animal
+	if stage != "lounge" or seat < 0 or seat >= by_seat.size() or by_seat[seat].device < 0 or (net.on and seat != net.seat): return false
+	change(by_seat[seat].device)
+	return true
 func device_name(d: int) -> String:
 	if d >= NET: return "You" if d - NET == net.seat else "Online"
 	return ["WASD", "Arrows", "IJKL", "Touch"][d] if d < PADS else "Gamepad %d" % (d - PADS + 1)
@@ -134,7 +190,7 @@ func crew(seats: int) -> void: # raccoons for the lobby, people first
 	for r in by_seat: r.free()
 	by_seat = []
 	for i in seats:
-		var r := Critter.new(i)
+		var r := Critter.new(i, cast[i])
 		if i < humans.size():
 			r.bot = false
 			r.device = humans[i]
@@ -202,6 +258,7 @@ func finger(i: int, at: Vector2) -> void:
 	if paused:
 		if hud.CARRY_ON.has_point(at - hud.size / 2): paused = false
 		elif hud.LEAVE.has_point(at - hud.size / 2): quit()
+		else: hud.poke(at)
 		return
 	if hud.poke(at): return
 	match stage:
@@ -222,7 +279,8 @@ func finger(i: int, at: Vector2) -> void:
 				onward()
 				return
 			if seat >= 0:
-				if net.on or humans.has(TOUCH): resize(seat + 1)
+				if tap_seat(seat): pass
+				elif net.on or humans.has(TOUCH): resize(seat + 1)
 				else: join(TOUCH)
 				return
 	if stage != "lounge" and at.x < 120 + hud.edge.x and at.y < 120:
@@ -270,9 +328,13 @@ func _input(e: InputEvent) -> void:
 					down.clear() # the box gets the keys from here, letting go included
 					net.ask()
 					get_viewport().set_input_as_handled() # or the box starts with a G in it
-			KEY_0: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+			KEY_0:
+				var quiet := Sound.is_on("Music") or Sound.is_on("Sounds")
+				for b in ["Music", "Sounds"]: hear(b, not quiet)
+			KEY_C: if stage == "lounge" and not humans.is_empty(): change(humans[0])
 			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touchy: hud.poke(e.position)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not touchy:
+		if not hud.poke(e.position) and not paused and stage == "lounge": tap_seat(hud.seat_at(e.position))
 	elif e is InputEventScreenTouch:
 		if e.pressed: finger(e.index, e.position)
 		else:
@@ -293,6 +355,7 @@ func _input(e: InputEvent) -> void:
 			if paused: quit()
 		elif stage == "lounge" and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 			resize(crowd + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+		elif stage == "lounge" and e.button_index == JOY_BUTTON_Y and (net.on or humans.has(PADS + e.device)): change(PADS + e.device)
 		else: press(PADS + e.device, e.button_index == JOY_BUTTON_A, e.button_index in [JOY_BUTTON_X, JOY_BUTTON_B])
 func onward() -> void:
 	if paused: paused = false
@@ -365,6 +428,7 @@ func lounge() -> void:
 	open("lounge")
 	var pads := Input.get_connected_joypads() # one that never came back doesn't keep its seat
 	humans = humans.filter(func(d): return d < PADS or d >= NET or pads.has(d - PADS))
+	if not net.on: deal(humans.size())
 	set_crowd(crowd)
 	fade = 0
 	sound.tune("music_lounge")
@@ -530,7 +594,7 @@ func tick(dt: float) -> void:
 	var top = leader()
 	crown.visible = top != null and top.visible and stage in ["play", "count", "end"]
 	if crown.visible:
-		crown.position = crown.position.lerp(top.position + Vector3(0, 2.55 + sin(real * 4) * 0.1, 0), minf(1, dt * 14))
+		crown.position = crown.position.lerp(top.position + Vector3(0, top.top + 0.2 + sin(real * 4) * 0.1, 0), minf(1, dt * 14))
 		crown.rotation.y += dt * 2
 	trauma = maxf(0, trauma - dt * 1.8)
 	aim(dt)

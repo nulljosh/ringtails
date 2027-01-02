@@ -169,6 +169,14 @@ func online() -> void: # two computers given the same presses must play the same
 	m.net.hear(PackedByteArray([7]) + var_to_bytes(PackedInt32Array([100, 0, 2])))
 	m.net.lead_for(0.1)
 	ok(m.by_seat[1].vel.x > 1 and m.by_seat[1].cool > 0, "the host hears them run and shove, and ignores rubbish")
+	m.net.hear(PackedByteArray([2]) + var_to_bytes(PackedInt32Array([0, 0, (1 + m.cast[3]) << 5])))
+	var bot: String = m.by_seat[3].kind
+	var friend: String = m.by_seat[1].kind
+	m.net.lead_for(0.1)
+	ok(m.by_seat[1].kind == bot and m.by_seat[3].kind == friend, "a friend brings their own animal, and the bot who had it takes theirs")
+	m.net.hear(PackedByteArray([2]) + var_to_bytes(PackedInt32Array([0, 0, (1 + m.cast[0]) << 5])))
+	m.net.lead_for(0.1)
+	ok(m.by_seat[1].kind == bot, "but not if somebody else is it")
 	m.net.go = true
 	m.net.lead_for(0.1)
 	m.net.arrived(3)
@@ -421,6 +429,13 @@ func looks() -> void: # the animals, and the sound switches
 			m._input(e)
 	ok(seen.size() >= 14, "your card goes through every animal the others aren't, %d" % seen.size())
 	for x in m.sound.bank: if x.begins_with("cry_") and seen.has(x.substr(4)): ok(m.sound.log.has(x), "%s is heard" % x)
+	m.humans = [0, 10, 11]
+	m.set_crowd(4)
+	var third: String = m.by_seat[2].kind
+	m.unplugged(0, false)
+	ok(m.by_seat[1].device == 11 and m.by_seat[1].kind == third, "moving up a seat, you stay who you are")
+	m.humans = [0]
+	m.set_crowd(3)
 	var at: Vector2 = m.hud.switches()[0][0].get_center()
 	m.hud.poke(at)
 	ok(not Sound.is_on("Music") and Sound.is_on("Sounds"), "music off, sounds still on")

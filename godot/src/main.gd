@@ -166,7 +166,13 @@ func swap(seat: int) -> void: # the next animal nobody else is
 	for i in Critter.KINDS.size():
 		a = (a + 1) % Critter.KINDS.size()
 		if not cast.slice(0, by_seat.size()).has(a): break
-	var at := cast.find(a) # an empty seat had it
+	become(seat, a)
+func become(seat: int, a: int) -> void: # that very animal, unless another person is it
+	if stage != "lounge" or seat < 0 or seat >= by_seat.size() or a < 0 or a >= Critter.KINDS.size(): return
+	var at := cast.find(a)
+	if at >= 0 and at < by_seat.size():
+		if by_seat[at].device >= 0: return
+		by_seat[at].dress(cast[seat]) # the bot takes yours
 	if at >= 0: cast[at] = cast[seat]
 	cast[seat] = a
 	var r = by_seat[seat]
@@ -238,10 +244,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: # or a held key sticks
 		down.clear()
 		let_go()
+func stand_up(d: int) -> void: # everyone after them moves up a seat, and takes their animal along
+	cast.append(cast.pop_at(humans.find(d)))
+	humans.erase(d)
 func unplugged(d: int, on: bool) -> void: # a flat battery shouldn't cost you the round
 	if on or not humans.has(PADS + d): return
 	if stage == "lounge":
-		humans.erase(PADS + d)
+		stand_up(PADS + d)
 		set_crowd(crowd) # a bot takes the seat
 	elif stage != "podium": paused = true
 func set_touchy(x: bool) -> void:
@@ -427,7 +436,7 @@ func lounge() -> void:
 	twisted("")
 	open("lounge")
 	var pads := Input.get_connected_joypads() # one that never came back doesn't keep its seat
-	humans = humans.filter(func(d): return d < PADS or d >= NET or pads.has(d - PADS))
+	for d in humans.filter(func(x): return x >= PADS and x < NET and not pads.has(x - PADS)): stand_up(d)
 	if not net.on: deal(humans.size())
 	set_crowd(crowd)
 	fade = 0

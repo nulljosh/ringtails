@@ -9,6 +9,7 @@ const LETTERS := "BCDFGHJKLMNPRSTVWXZ" # no vowels, so no rude words, and nothin
 const PLAY := 2 # goes up when the games themselves change, never for looks or sound: tools/same.py checks
 const READY := 8 # seen enough of the practice
 const CHANGE := 16 # wants to be another animal. Only looks, so older versions just miss it
+const WHO := 31 << 5 # the animal somebody picked last time, counted from one
 const PATIENCE := 10.0 # how long an open party waits before it starts
 const STEP := 1 / 60.0
 const PACK := 3 # steps in one message
@@ -251,7 +252,7 @@ func hear(p: PackedByteArray) -> void:
 	var x = bytes_to_var(p.slice(1))
 	if not x is PackedInt32Array or x.size() != 3: return
 	var old: int = heard[int(p[0])][1] if heard.has(int(p[0])) else 0
-	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY | CHANGE)]
+	heard[int(p[0])] = [Vector2i(x[0], x[1]).clamp(Vector2i(-100, -100), Vector2i(100, 100)), (old | x[2]) & (3 | READY | CHANGE | WHO)]
 func flush() -> void:
 	if pack.size(): post([pack[0][2], pack.map(func(x): return [x[0], x[1]])])
 	pack = []
@@ -274,6 +275,7 @@ func open(b: Dictionary) -> void:
 	if b.has("party"): main.carry_on(b.party)
 	else:
 		main.lounge()
+		if not hosting and seat >= 0 and main.cast[seat] != main.mine: want |= (main.mine + 1) << 5
 		if order.size() > 1: main.sound.play("ding")
 func step(enter: bool, ins: PackedInt32Array) -> void:
 	seed(hash([start, n]))
@@ -289,6 +291,7 @@ func step(enter: bool, ins: PackedInt32Array) -> void:
 		if presses & 2: r.want_shove = true
 		if presses & READY: main.set_ready(i)
 		if presses & CHANGE: main.swap(i)
+		if presses & WHO: main.become(i, ((presses & WHO) >> 5) - 1)
 	if enter: main.advance()
 	main.tick(STEP)
 	if n % 60 == 0 and OS.has_feature("web"): JavaScriptBridge.eval("(window.ringtails=window.ringtails||[]).push('%d %d %s %s');ringtails.length>400&&ringtails.shift()" % [start, n, main.stage, check()])
